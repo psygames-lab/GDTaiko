@@ -23,6 +23,72 @@ var _frame_sample_counter := 0
 var _actions: Array = []
 var _writer_error := OK
 var _shutdown := false
+var media_capture: CanvasLayer
+var capture_error := ""
+## Connect an acquisition adapter here, or set PSYGODOT_TRIGGER_PORT for a UDP bridge.
+signal trigger_requested(packet: Dictionary)
+var _trigger_udp: PacketPeerUDP
+var _block := 0
+var _in_block := false
+var _in_break := false
+
+func send_trigger(row: Dictionary, code: int) -> void:
+	if row.is_empty():
+		return
+	var packet := {"session_id": get_session_file_stem(), "event_id": row.event_id,
+		"event_tag": row.event_tag, "code": code}
+	trigger_requested.emit(packet)
+	if _trigger_udp != null and _trigger_udp.put_packet(JSON.stringify(packet).to_utf8_buffer()) != OK:
+		log_event("session", "trigger_send_failed", packet)
+
+func begin_block() -> void:
+	if not session_active or _in_block:
+		return
+	if _in_break:
+		log_event("block", "break_end", {"after_block": _block})
+		_in_break = false
+	_block += 1
+	_in_block = true
+	log_event("block", "block_start", {"block": _block})
+
+func end_block(rest := false) -> void:
+	if not _in_block:
+		return
+	log_event("block", "block_end", {"block": _block})
+	_in_block = false
+	if rest:
+		_in_break = true
+		log_event("block", "break_start", {"after_block": _block})
+
+func start_recorded_session(config: Dictionary) -> Dictionary:
+	if session_active or media_capture != null:
+		return {}
+	var settings := config.duplicate(true)
+	settings["session_directory"] = true
+	settings.get_or_add("metadata", {})["media_manifest"] = "media.json"
+	var context := start_session(settings)
+	if context.is_empty():
+		return {}
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(context.output_dir))
+	media_capture = preload("res://addons/psygodot/obs_capture.gd").new()
+	add_child(media_capture)
+	if not await media_capture.start(self, context):
+		capture_error = media_capture.problem
+		media_capture.queue_free()
+		media_capture = null
+		end_session("capture_failed")
+		return {}
+	return context
+
+func finish_recorded_session(reason: String = "completed") -> void:
+	end_block()
+	while media_capture != null and media_capture.state in ["starting", "stopping"]:
+		await get_tree().process_frame
+	if media_capture != null:
+		await media_capture.finish()
+		media_capture.queue_free()
+		media_capture = null
+	end_session(reason)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -31,7 +97,7 @@ func _ready() -> void:
 	set_physics_process(false)
 
 func start_session(config: Dictionary) -> Dictionary:
-	if _shutdown or _writer_error != OK:
+	if _shutdown or _writer_error != OK or media_capture != null:
 		return {}
 	var marker_config: Dictionary = config.get("marker_config", {})
 	if not marker_config.is_empty() and marker_config["game_name"] != config.get("game_name", "godot_game"):
@@ -40,6 +106,25 @@ func start_session(config: Dictionary) -> Dictionary:
 		end_session("restarted")
 	clock.start_session()
 	var context: Dictionary = session_manager.start_session(config, clock.session_start_usec)
+	_block = 0
+	_in_block = false
+	_in_break = false
+	_trigger_udp = null
+	var port := OS.get_environment("PSYGODOT_TRIGGER_PORT")
+	if not port.is_empty():
+		var host := OS.get_environment("PSYGODOT_TRIGGER_HOST")
+		_trigger_udp = PacketPeerUDP.new()
+		if not port.is_valid_int() or int(port) < 1 or int(port) > 65535 or _trigger_udp.set_dest_address(host if host else "127.0.0.1", int(port)) != OK:
+			capture_error = "Invalid UDP trigger destination"
+			return {}
+		context.metadata["trigger_transport"] = "udp"
+	var profile := OS.get_environment("PSYGODOT_CALIBRATION")
+	if not profile.is_empty():
+		var saved = JSON.parse_string(FileAccess.get_file_as_string(profile))
+		if not saved is Dictionary or saved.get("kind") != "psygodot_calibration" or saved.get("status") != "complete":
+			capture_error = "Invalid calibration profile: " + profile
+			return {}
+		context.metadata["calibration_id"] = saved.session_id
 	trigger_manager.configure(marker_config)
 	if not marker_config.is_empty():
 		context["metadata"]["event_catalog"] = {
@@ -59,8 +144,18 @@ func start_session(config: Dictionary) -> Dictionary:
 	return context
 
 func end_session(reason: String = "completed") -> void:
+	if media_capture != null:
+		await finish_recorded_session(reason)
+		return
+	_close_events(reason)
+
+func _close_events(reason: String) -> void:
 	if not session_active:
 		return
+	end_block()
+	if _in_break:
+		log_event("block", "break_end", {"after_block": _block})
+		_in_break = false
 	log_event("session", "session_end", {"reason": reason})
 	session_active = false
 	set_process_input(false)
@@ -73,6 +168,8 @@ func log_event(event_type: String, event_tag: String, payload: Dictionary, times
 	if not session_active:
 		return {}
 	var event: Dictionary = clock.event_time_fields(timestamp_usec)
+	if _in_block:
+		event["block_index"] = _block
 	event["event_type"] = event_type
 	event["event_tag"] = event_tag
 	event["payload"] = payload
@@ -173,7 +270,7 @@ func get_statistics() -> Dictionary:
 func shutdown() -> void:
 	if _shutdown:
 		return
-	end_session("shutdown")
+	_close_events("shutdown")
 	logger.shutdown()
 	_shutdown = true
 

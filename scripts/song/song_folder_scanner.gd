@@ -55,10 +55,17 @@ static func _scan_song_folder(folder_path: String) -> SongEntry:
 				entry.genre = String(chart.metadata.get("GENRE", ""))
 				entry.maker = String(chart.metadata.get("MAKER", ""))
 				entry.preview_start_sec = String(chart.metadata.get("DEMOSTART", "0")).to_float()
+				for event: Dictionary in chart.timing_events:
+					if event["type"] == "gogo" and event["value"]:
+						var audio_time := float(event["time_sec"]) - float(chart.offset_sec)
+						if audio_time > 0.0:
+							entry.gogo_preview_sec = audio_time
+							break
 				if chart.wave != "":
 					entry.preview_audio_path = _resolve_wave_path(folder_path, chart.wave)
 			var course := SongCourse.new()
 			course.course = chart.course
+			course.genre = String(chart.metadata.get("GENRE", ""))
 			course.level = chart.level
 			course.tja_path = tja_path
 			course.course_index = chart_index

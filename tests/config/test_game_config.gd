@@ -29,6 +29,12 @@ func _test_defaults() -> void:
 	_assert(is_equal_approx(config.master_volume, 1.0), "Default master volume should be 1")
 	_assert(is_equal_approx(config.music_volume, 1.0), "Default music volume should be 1")
 	_assert(is_equal_approx(config.sfx_volume, 1.0), "Default SFX volume should be 1")
+	_assert(config.drum_kit == "taiko", "Default drum kit is Oak")
+	for kit in ["deep", "snap", "snare"]:
+		config._apply_dictionary({"drum_kit": kit})
+		_assert(config.drum_kit == kit, "Saved drum kit loads: " + kit)
+	config._apply_dictionary({"drum_kit": "unknown"})
+	_assert(config.drum_kit == "taiko", "Unknown kits fall back to Oak")
 	_assert(config.chart_offset_ms == 0, "Default chart offset should be 0")
 	_assert(config.input_offset_ms == 0, "Default input offset should be 0")
 	_assert(config.don_keys == [KEY_F], "Default Don key should be F")
@@ -46,6 +52,7 @@ func _test_save_and_load_config() -> void:
 	config.master_volume = 0.7
 	config.music_volume = 0.4
 	config.sfx_volume = 0.6
+	config.drum_kit = "snare"
 	config.chart_offset_ms = -25
 	config.input_offset_ms = 12
 	config.don_keys = [KEY_D, KEY_F]
@@ -60,6 +67,7 @@ func _test_save_and_load_config() -> void:
 	_assert(is_equal_approx(loaded.master_volume, 0.7), "Loaded master volume should match")
 	_assert(is_equal_approx(loaded.music_volume, 0.4), "Loaded music volume should match")
 	_assert(is_equal_approx(loaded.sfx_volume, 0.6), "Loaded SFX volume should match")
+	_assert(loaded.drum_kit == "snare", "A saved drum kit should load on the next launch")
 	_assert(loaded.chart_offset_ms == -25, "Loaded chart offset should match")
 	_assert(loaded.input_offset_ms == 12, "Loaded input offset should match")
 	_assert(loaded.don_keys == [KEY_D, KEY_F], "Loaded Don keys should match")

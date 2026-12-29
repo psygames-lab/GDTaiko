@@ -2,10 +2,15 @@ extends Control
 
 const GameConfig := preload("res://scripts/config/game_config.gd")
 
-const MAIN_MENU_BACKGROUND := "res://assets/skin/night_festival/backgrounds/main_menu.png"
+const StageMotion := preload("res://scripts/gameplay/stage_motion.gd")
+const SongStage := preload("res://scripts/theme/song_stage.gd")
+const ComicStyle := preload("res://scripts/ui/comic_style.gd")
+const MenuSfx := preload("res://scripts/audio/menu_sfx.gd")
 const VIEWPORT_SIZE := Vector2(1280.0, 720.0)
-const MENU_PANEL_SIZE := Vector2(430.0, 390.0)
 
+static var _last_stage := ""
+
+var stage_motion: StageMotion
 var play_button: Button
 var options_button: Button
 var quit_button: Button
@@ -18,69 +23,100 @@ func _ready() -> void:
 	build()
 
 
+func _process(delta: float) -> void:
+	if stage_motion != null:
+		stage_motion.advance(delta, false)
+
+
 func build() -> void:
 	if play_button != null:
 		return
-
 	_add_background()
-	_add_background_dim(0.32)
 
-	var panel := Panel.new()
-	panel.name = "MenuPanel"
-	panel.position = (VIEWPORT_SIZE - MENU_PANEL_SIZE) * 0.5
-	panel.size = MENU_PANEL_SIZE
-	panel.modulate = Color(1.0, 1.0, 1.0, 0.86)
-	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.04, 0.055, 0.06, 0.78), Color(0.77, 0.58, 0.34, 0.86), 2))
-	add_child(panel)
+	var dim := ColorRect.new()
+	dim.name = "BackgroundDim"
+	dim.color = Color("#19102020")
+	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var menu := VBoxContainer.new()
-	menu.name = "MainMenu"
-	menu.position = Vector2(48.0, 46.0)
-	menu.size = MENU_PANEL_SIZE - Vector2(96.0, 92.0)
-	menu.add_theme_constant_override("separation", 16)
-	panel.add_child(menu)
-
-	var title := Label.new()
+	var title := ComicStyle.sticker(ComicStyle.MENU_INK, ComicStyle.LOGO, Rect2(42, 41, 585, 259))
 	title.name = "Title"
-	title.text = "GDTaiko"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.custom_minimum_size = Vector2(0.0, 72.0)
-	title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.82))
-	title.add_theme_font_size_override("font_size", 44)
-	menu.add_child(title)
+	title.accessibility_name = "GDTaiko"
+	title.rotation_degrees = -2
+	add_child(title)
 
-	play_button = _menu_button("Play")
-	play_button.name = "PlayButton"
+	play_button = _menu_button("Play", ComicStyle.PLAY, Rect2(114, 321, 364, 112), -2.0)
 	play_button.pressed.connect(_on_play_pressed)
-	menu.add_child(play_button)
-
-	options_button = _menu_button("Options")
-	options_button.name = "OptionsButton"
+	options_button = _menu_button("Options", ComicStyle.OPTIONS, Rect2(154, 454, 303, 95), 2.0)
 	options_button.pressed.connect(_on_options_pressed)
-	menu.add_child(options_button)
-
-	quit_button = _menu_button("Quit")
-	quit_button.name = "QuitButton"
+	quit_button = _menu_button("Quit", ComicStyle.QUIT, Rect2(191, 572, 234, 68), -3.0)
 	quit_button.pressed.connect(_on_quit_pressed)
-	menu.add_child(quit_button)
+	_add_fullscreen_button()
+	if is_inside_tree():
+		play_button.grab_focus()
 
 
-func _menu_button(text: String) -> Button:
+func _add_fullscreen_button() -> void:
 	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(334, 52)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 23)
-	button.add_theme_color_override("font_color", Color(0.94, 0.91, 0.84))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_stylebox_override("normal", _button_style(Color(0.07, 0.075, 0.075, 0.54), Color(0.74, 0.56, 0.34, 0.26)))
-	button.add_theme_stylebox_override("hover", _button_style(Color(0.15, 0.12, 0.09, 0.78), Color(0.92, 0.67, 0.35, 0.82)))
-	button.add_theme_stylebox_override("pressed", _button_style(Color(0.22, 0.15, 0.09, 0.92), Color(1.0, 0.74, 0.40, 0.9)))
+	button.name = "FullscreenButton"
+	button.accessibility_name = "Toggle fullscreen"
+	button.tooltip_text = "Toggle fullscreen (F11)"
+	button.position = Vector2(1142, 22)
+	button.size = Vector2(115, 54)
+	button.rotation_degrees = -4
+	button.text = "F11"
+	button.add_theme_font_size_override("font_size", 27)
+	ComicStyle.button(button, true)
+	button.draw.connect(_draw_fullscreen_icon.bind(button))
+	button.pressed.connect(_toggle_fullscreen)
+	add_child(button)
+	if is_inside_tree():
+		get_window().size_changed.connect(button.queue_redraw)
+
+
+func _draw_fullscreen_icon(button: Button) -> void:
+	var center := button.size * 0.5
+	var full := is_inside_tree() and get_window().mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	for direction in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+		var corner: Vector2 = center + direction * (Vector2(28, 4) if full else Vector2(38, 13))
+		var arm: Vector2 = direction * (9 if full else -9)
+		button.draw_polyline([corner + Vector2(arm.x, 0), corner, corner + Vector2(0, arm.y)], ComicStyle.INK, 3.5, true)
+
+
+func _toggle_fullscreen() -> void:
+	MenuSfx.cue(self, MenuSfx.CONFIRM)
+	get_node("/root/SessionState").toggle_fullscreen()
+
+
+func _menu_button(caption: String, region: Rect2, bounds: Rect2, tilt: float) -> Button:
+	var button := Button.new()
+	button.name = caption + "Button"
+	button.position = bounds.position
+	button.size = bounds.size
+	button.pivot_offset = bounds.size * 0.5
+	button.rotation_degrees = tilt
+	ComicStyle.sticker_button(button, caption, ComicStyle.MENU_INK, region)
+	var cursor := button.get_node("FocusArrow") as TextureRect
+	cursor.offset_left = -66
+	cursor.offset_right = 7
+	cursor.offset_top = -27
+	cursor.offset_bottom = 27
+	button.focus_entered.connect(_lift_button.bind(button, 1.08))
+	button.focus_exited.connect(_lift_button.bind(button, 1.0))
+	add_child(button)
 	return button
 
 
+func _lift_button(button: Button, amount: float) -> void:
+	button.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(button, "scale", Vector2.ONE * amount, 0.11)
+
+
 func _add_background() -> void:
-	var texture := _load_png_texture(MAIN_MENU_BACKGROUND)
+	var choices := SongStage.OPTIONS.slice(1)
+	choices.erase(_last_stage)
+	_last_stage = choices.pick_random()
+	var cover := "res://assets/stages/menu_%s.png" % _last_stage
+	var texture := load(cover) as Texture2D if ResourceLoader.exists(cover) else SongStage.load_texture(_last_stage)
 	if texture != null:
 		var background := TextureRect.new()
 		background.name = "Background"
@@ -90,6 +126,11 @@ func _add_background() -> void:
 		background.texture = texture
 		add_child(background)
 		background.size = VIEWPORT_SIZE
+		background.set_anchors_preset(Control.PRESET_FULL_RECT)
+		stage_motion = StageMotion.new()
+		stage_motion.z_index = 0
+		add_child(stage_motion)
+		stage_motion.set_stage(_last_stage, true)
 		return
 
 	var fallback := ColorRect.new()
@@ -99,64 +140,19 @@ func _add_background() -> void:
 	add_child(fallback)
 
 
-func _add_background_dim(alpha: float) -> void:
-	var dim := ColorRect.new()
-	dim.name = "BackgroundDim"
-	dim.color = Color(0.0, 0.0, 0.0, alpha)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-
-
-func _load_png_texture(path: String) -> Texture2D:
-	if ResourceLoader.exists(path):
-		var texture := load(path)
-		if texture is Texture2D:
-			return texture
-	var image := Image.load_from_file(path)
-	if image == null or image.is_empty():
-		return null
-	return ImageTexture.create_from_image(image)
-
-
-func _panel_style(fill: Color, border: Color, border_width: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(border_width)
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_left = 8
-	style.corner_radius_bottom_right = 8
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
-	style.shadow_size = 14
-	style.content_margin_left = 28
-	style.content_margin_right = 28
-	style.content_margin_top = 24
-	style.content_margin_bottom = 24
-	return style
-
-
-func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	return style
-
-
 func _on_play_pressed() -> void:
+	MenuSfx.cue(self, MenuSfx.CONFIRM)
 	get_tree().change_scene_to_file("res://scenes/SongSelect.tscn")
 
 
 func _on_options_pressed() -> void:
+	MenuSfx.cue(self, MenuSfx.CONFIRM)
+	get_node("/root/SessionState").options_from_song_select = false
 	get_tree().change_scene_to_file("res://scenes/Options.tscn")
 
 
 func _on_quit_pressed() -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED
+	MenuSfx.cue(self, MenuSfx.BACK)
+	await get_tree().create_timer(MenuSfx.BACK.get_length()).timeout
 	get_tree().quit()

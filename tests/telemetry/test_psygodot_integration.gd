@@ -76,6 +76,7 @@ func _exercise(capture: bool, source: String) -> Array:
 	_assert(controller.last_result["perfects"] == 3, "Boundary fixture should produce three perfects")
 	_assert(controller.last_result["goods"] == 2, "Boundary fixture should produce two goods")
 	_assert(controller.last_result["bads"] == 2, "Boundary fixture should produce two bads")
+	_assert(controller.last_result["misses"] == 2, "Only the two expired notes should add misses to the result")
 	_assert(controller.scoring.balloons_cleared == 1, "One balloon should clear")
 	_assert(controller.scoring.roll_hits == 4, "Roll and uncleared balloon hit counts should remain unchanged")
 	if capture:

@@ -46,11 +46,14 @@ BPM:120
 	var alpha_chart := FileAccess.open(root + "/alpha/alpha.tja", FileAccess.WRITE)
 	alpha_chart.store_string("""TITLE:Alpha Song
 WAVE:alpha.ogg
+OFFSET:0.5
 COURSE:Normal
 LEVEL:3
 BPM:120
 #START
 1000,
+#GOGOSTART
+0010,
 #END
 """)
 	alpha_chart.close()
@@ -79,6 +82,9 @@ LEVEL:6
 	_assert(songs.size() == 3, "Scanner should return one song entry per child folder")
 	if songs.size() == 3:
 		_assert(songs[0].title == "Alpha Song", "Scanner should sort songs by title")
+		_assert(is_equal_approx(songs[0].preview_position(60.0), 2.0), "Preview should seek to the first later GOGO in audio coordinates")
+		_assert(is_equal_approx(songs[0].preview_position(5.0), 0.0), "Short audio should keep its full playable excerpt")
+		_assert(is_equal_approx(songs[1].preview_position(100.0), 35.0), "An untagged full song should preview an interior passage")
 		_assert(songs[1].title == "Multi Course Song", "Scanner should include multi-course TJA folders")
 		_assert(songs[1].courses.size() == 2, "Scanner should add one course per COURSE block")
 		_assert(songs[1].courses[0].course == "Easy", "Scanner should preserve first embedded COURSE metadata")

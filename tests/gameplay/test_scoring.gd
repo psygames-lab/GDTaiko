@@ -10,6 +10,7 @@ func _init() -> void:
 	_test_reset()
 	_test_unknown_judgment_noop()
 	_test_roll_hit()
+	_test_streak_bonus_cap_and_long_notes()
 	_test_reset_clears_roll_hits()
 	_test_balloon_clear()
 	_test_reset_clears_balloon_count()
@@ -32,19 +33,19 @@ func _test_judgment_progression() -> void:
 	scoring.apply_judgment("good")
 	_assert(scoring.combo == 2, "Perfect then good should yield combo 2")
 	_assert(scoring.max_combo == 2, "max_combo should track peak combo")
-	_assert(scoring.score == 1600, "Perfect and good should yield score 1600")
+	_assert(scoring.score == 1606, "The second judgment should earn a one-percent streak bonus")
 	_assert(scoring.perfects == 1, "Perfect count should be 1")
 	_assert(scoring.goods == 1, "Good count should be 1")
 
 	scoring.apply_judgment("bad")
 	_assert(scoring.combo == 0, "Bad should reset combo to 0")
-	_assert(scoring.score == 1700, "Bad should add 100 points")
+	_assert(scoring.score == 1706, "Bad should add 100 base points")
 	_assert(scoring.bads == 1, "Bad count should be 1")
 	_assert(scoring.max_combo == 2, "max_combo should remain 2 after bad")
 
 	scoring.apply_judgment("miss")
 	_assert(scoring.combo == 0, "Miss should keep combo at 0")
-	_assert(scoring.score == 1700, "Miss should not change score")
+	_assert(scoring.score == 1706, "Miss should preserve all previously earned points")
 	_assert(scoring.misses == 1, "Miss count should be 1")
 
 
@@ -90,6 +91,24 @@ func _test_roll_hit() -> void:
 	_assert(scoring.combo == 0, "apply_roll_hit() should not change combo")
 
 
+func _test_streak_bonus_cap_and_long_notes() -> void:
+	var scoring = ScoringScript.new()
+	for i in 51:
+		var before: int = scoring.score
+		scoring.apply_judgment("perfect")
+		_assert(scoring.score - before == 1000 + i * 10, "A perfect scores against the streak before the hit")
+	var before_roll: int = scoring.score
+	scoring.apply_roll_hit()
+	_assert(scoring.score == before_roll + 150 and scoring.combo == 52 and scoring.max_combo == 52, "A roll continues the streak at the capped 1.5x bonus")
+	scoring.apply_balloon_hit()
+	scoring.apply_balloon_clear()
+	_assert(scoring.combo == 52 and scoring.score == before_roll + 5250, "Balloon taps and clears keep their fixed awards and preserve the streak")
+	scoring.apply_judgment("miss")
+	var after_miss: int = scoring.score
+	scoring.apply_judgment("perfect")
+	_assert(scoring.score - after_miss == 1000, "A broken streak restarts with the base award")
+
+
 func _test_reset_clears_roll_hits() -> void:
 	var scoring: RefCounted = ScoringScript.new()
 	scoring.apply_roll_hit()
@@ -123,7 +142,7 @@ func _test_big_notes_score_as_distinct_note_types() -> void:
 	scoring.apply_judgment("perfect", "big_don")
 	scoring.apply_judgment("good", "big_ka")
 	scoring.apply_judgment("bad", "big_don")
-	_assert(scoring.score == 3400, "Big note judgments should score double normal note points")
+	_assert(scoring.score == 3412, "Big notes double base awards before applying the streak bonus")
 	_assert(scoring.combo == 0, "Big bad should still reset combo")
 	_assert(scoring.max_combo == 2, "Big perfect and good should still count combo")
 	_assert(scoring.perfects == 1, "Big perfect should increment perfect count")
@@ -140,7 +159,7 @@ func _test_gogo_multiplier_for_normal_judgments() -> void:
 	scoring.apply_judgment("perfect")
 	scoring.apply_judgment("good")
 	scoring.apply_judgment("bad")
-	_assert(scoring.score == 2040, "GOGO should apply 1.2x multiplier to normal judgment points")
+	_assert(scoring.score == 2047, "GOGO and the normal streak multiplier stack before rounding")
 
 
 func _test_reset_clears_gogo() -> void:

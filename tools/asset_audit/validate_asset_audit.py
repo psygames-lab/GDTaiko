@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -29,6 +30,7 @@ CLEAR_LICENSES = {
     "Apache-2.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
+    "SIL-OFL-1.1",
 }
 
 VALID_STATUSES = {"local_reference", "repo_allowed", "release_allowed", "blocked"}
@@ -106,6 +108,10 @@ def validate_rows(rows: list[dict[str, str]]) -> list[str]:
 
         for header in YES_NO_HEADERS:
             value = row.get(header, "").lower()
+            if (header == "Commercial Use" and value == "not verified"
+                    and status == "local_reference"
+                    and row.get("Include In Repo") == row.get("Include In Release") == "no"):
+                continue
             if value not in {"yes", "no"}:
                 errors.append(f"row {index}: {header} must be yes or no")
 
@@ -120,7 +126,15 @@ def validate_rows(rows: list[dict[str, str]]) -> list[str]:
         if status == "blocked" and (include_repo or include_release):
             errors.append(f"row {index}: blocked asset cannot be included")
         if include_release or status == "release_allowed":
-            if license_name not in CLEAR_LICENSES:
+            reviewed_output = (
+                license_name == "Project output rights (see below)"
+                and (
+                    row.get("Source", "").startswith("OpenAI ImageGen, original ")
+                    or (row.get("Type") == "sfx" and row.get("Source", "").startswith("OpenAI Sound, original "))
+                )
+                and re.search(r"SHA-256[:\s]+`?[a-fA-F0-9]{64}\b", row.get("Notes", ""))
+            )
+            if license_name not in CLEAR_LICENSES and not reviewed_output:
                 errors.append(f"row {index}: release asset requires clear license")
             if redistribution != "yes":
                 errors.append(f"row {index}: release asset requires redistribution=yes")

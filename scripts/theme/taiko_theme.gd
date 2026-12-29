@@ -1,6 +1,7 @@
 extends RefCounted
 class_name TaikoTheme
 
+const AudioFile := preload("res://scripts/audio/audio_file.gd")
 const REQUIRED_KEYS := [
 	"name",
 	"note_don",
@@ -12,13 +13,19 @@ const REQUIRED_KEYS := [
 var name := ""
 var note_don_path := ""
 var note_ka_path := ""
+var _custom_don := false
+var _custom_ka := false
 var sfx_don_path := ""
 var sfx_ka_path := ""
+var _custom_don_sound := false
+var _custom_ka_sound := false
 var font_main_path := ""
 var lane_color := Color.BLACK
 var gogo_color := Color.ORANGE
 var hud_top_band_color := Color.html("#141417")
 var gauge_fill_color := Color.html("#ff9f1c")
+var custom_hud_band := false
+var custom_gauge_fill := false
 var result_panel_color := Color.html("#141417")
 var lane_panel_color := Color.html("#101317")
 var lane_border_color := Color.html("#d1a45f")
@@ -47,12 +54,26 @@ func is_valid() -> bool:
 	return errors.is_empty()
 
 
-func get_note_don_texture() -> Texture2D:
-	return _load_texture(note_don_path)
+func drum_sound(kit: String, lane_name: String) -> AudioStream:
+	var center := lane_name == "don"
+	var path := sfx_don_path if center else sfx_ka_path
+	var custom := _custom_don_sound if center else _custom_ka_sound
+	if not custom and kit in ["deep", "snap", "snare"]:
+		path = "res://assets/sfx/%s_%s.wav" % [kit, lane_name]
+	return AudioFile.load_stream(path)
+
+func get_note_don_texture(stage_id: String = "rooftop") -> Texture2D:
+	return _load_stage_note(note_don_path, "don", stage_id, _custom_don)
 
 
-func get_note_ka_texture() -> Texture2D:
-	return _load_texture(note_ka_path)
+func get_note_ka_texture(stage_id: String = "rooftop") -> Texture2D:
+	return _load_stage_note(note_ka_path, "ka", stage_id, _custom_ka)
+
+
+func _load_stage_note(path: String, lane_name: String, stage_id: String, custom: bool) -> Texture2D:
+	if not custom and stage_id in ["parade", "noir"] and path == "res://assets/notes/note_%s.png" % lane_name:
+		return _load_texture("res://assets/notes/%s_%s.png" % [stage_id, lane_name])
+	return _load_texture(path)
 
 
 func _load_from_file(path: String, require_required_keys: bool) -> void:
@@ -79,12 +100,16 @@ func _load_from_file(path: String, require_required_keys: bool) -> void:
 		name = String(parsed["name"])
 	if parsed.has("note_don"):
 		note_don_path = String(parsed["note_don"])
+		_custom_don = not require_required_keys
 	if parsed.has("note_ka"):
 		note_ka_path = String(parsed["note_ka"])
+		_custom_ka = not require_required_keys
 	if parsed.has("sfx_don"):
 		sfx_don_path = String(parsed["sfx_don"])
+		_custom_don_sound = not require_required_keys
 	if parsed.has("sfx_ka"):
 		sfx_ka_path = String(parsed["sfx_ka"])
+		_custom_ka_sound = not require_required_keys
 	if parsed.has("font_main"):
 		font_main_path = String(parsed["font_main"])
 	if parsed.has("lane_color"):
@@ -93,8 +118,10 @@ func _load_from_file(path: String, require_required_keys: bool) -> void:
 		gogo_color = _parse_color(String(parsed["gogo_color"]), "gogo_color")
 	if parsed.has("hud_top_band_color"):
 		hud_top_band_color = _parse_color(String(parsed["hud_top_band_color"]), "hud_top_band_color")
+		custom_hud_band = not require_required_keys
 	if parsed.has("gauge_fill_color"):
 		gauge_fill_color = _parse_color(String(parsed["gauge_fill_color"]), "gauge_fill_color")
+		custom_gauge_fill = not require_required_keys
 	if parsed.has("result_panel_color"):
 		result_panel_color = _parse_color(String(parsed["result_panel_color"]), "result_panel_color")
 	if parsed.has("lane_panel_color"):

@@ -11,7 +11,8 @@ func _init() -> void:
 
 func _run_tests() -> void:
 	_test_default_theme_loads_release_allowed_assets()
-	_test_default_note_textures_have_face_detail()
+	_test_stage_drumhead_markings()
+	_test_skin_sound_overrides_selected_kit()
 	_test_user_skin_overrides_default_theme()
 	_test_user_skin_loads_user_png_texture()
 	_test_missing_required_key_fails()
@@ -48,11 +49,33 @@ func _test_default_theme_loads_release_allowed_assets() -> void:
 	_assert(theme.font_main_path == "", "No font should be configured before approved font import")
 
 
-func _test_default_note_textures_have_face_detail() -> void:
-	_assert(_has_dark_face_detail("res://assets/notes/note_don.png"), "Default Don note should include dark face details")
-	_assert(_has_dark_face_detail("res://assets/notes/note_ka.png"), "Default Ka note should include dark face details")
-	_assert(_has_solid_note_interior("res://assets/notes/note_don.png"), "Default Don note should not have transparent holes inside the face")
-	_assert(_has_solid_note_interior("res://assets/notes/note_ka.png"), "Default Ka note should not have transparent holes inside the face")
+func _test_stage_drumhead_markings() -> void:
+	for prefix in ["note", "parade", "noir"]:
+		for kind in ["don", "ka"]:
+			var path := "res://assets/notes/%s_%s.png" % [prefix, kind]
+			var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+			_assert(image != null and image.get_size() == Vector2i(128, 128), path + " should fit the lane sprite")
+			if image == null or image.get_size() != Vector2i(128, 128):
+				continue
+			_assert(image.get_pixel(15, 15).a < 0.1 and image.get_pixel(64, 9).a > 0.9, path + " should have a round, transparent cutout")
+			var center := image.get_pixel(64, 64)
+			var left := image.get_pixel(23, 64)
+			var right := image.get_pixel(104, 64)
+			if kind == "don":
+				_assert(center.g > 0.7 and left.r > left.b + 0.35 and right.r > right.b + 0.35, path + " should show a paper dot on a red head")
+			else:
+				_assert(center.b > center.r + 0.2 and left.g > 0.7 and right.g > 0.7, path + " should show two paper arcs around a blue center")
+
+
+func _test_skin_sound_overrides_selected_kit() -> void:
+	var path := "user://single_drum_override_test.json"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string('{"sfx_don":"res://assets/sfx/ka.wav"}')
+	file.close()
+	var theme = TaikoTheme.load_active("res://themes/default/theme.json", path)
+	_assert(theme.drum_sound("snare", "don").resource_path == "res://assets/sfx/ka.wav", "The skin's explicit center sample takes priority")
+	_assert(theme.drum_sound("snare", "ka").resource_path == "res://assets/sfx/snare_ka.wav", "The other lane uses the selected kit")
+	DirAccess.remove_absolute(path)
 
 
 func _test_user_skin_overrides_default_theme() -> void:
@@ -121,31 +144,3 @@ func _assert(condition: bool, message: String) -> void:
 	if not condition:
 		failed_count += 1
 		push_error("ASSERTION FAILED: " + message)
-
-
-func _has_dark_face_detail(path: String) -> bool:
-	var image := Image.load_from_file(ProjectSettings.globalize_path(path))
-	if image == null or image.is_empty():
-		return false
-	var samples := [
-		image.get_pixel(50, 58),
-		image.get_pixel(80, 58),
-		image.get_pixel(64, 65),
-	]
-	for color in samples:
-		var brightness: float = (color.r + color.g + color.b) / 3.0
-		if color.a < 0.8 or brightness > 0.25:
-			return false
-	return true
-
-
-func _has_solid_note_interior(path: String) -> bool:
-	var image := Image.load_from_file(ProjectSettings.globalize_path(path))
-	if image == null or image.is_empty():
-		return false
-	var center := Vector2(image.get_width() * 0.5, image.get_height() * 0.5)
-	for x in range(image.get_width()):
-		for y in range(image.get_height()):
-			if center.distance_to(Vector2(x, y)) <= 38.0 and image.get_pixel(x, y).a < 0.98:
-				return false
-	return true

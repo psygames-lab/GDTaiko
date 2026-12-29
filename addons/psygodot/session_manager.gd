@@ -13,6 +13,8 @@ func start_session(config: Dictionary, time_origin_usec: int) -> Dictionary:
 	var stamp := wall_time.replace("-", "").replace(":", "")
 	var file_stem := "%s_%s_%s_%s_%s" % [sanitize_label(game_name), stamp, OS.get_process_id(), time_origin_usec, _session_index]
 	var output_dir := String(config.get("output_dir", DEFAULT_OUTPUT_DIR))
+	if config.get("session_directory", false):
+		output_dir = output_dir.path_join(file_stem)
 	context = {
 		"schema_version": SCHEMA_VERSION,
 		"session_id": file_stem,

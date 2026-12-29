@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>PsyGodot · 视听回放</title><style>
+*{box-sizing:border-box}body{margin:0;background:#15181c;color:#eee;font:16px system-ui}main{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1rem;padding:1rem;height:100vh}video{background:black;width:100%;max-height:87vh}aside{overflow:auto}h1{font-size:20px}button{display:block;width:100%;padding:.6rem;text-align:left;background:#262c34;color:#eee;border:1px solid #39404a;cursor:pointer}button[aria-current=true]{background:#234f73}output{display:block;padding:.5rem}
+</style><main><section><video controls preload="auto" src="{{video}}"></video><output aria-live="polite"></output><p id="samples"></p><p>{{audio_status}}</p></section>
+<aside><h1>事件时间轴</h1>{{events}}</aside></main>
+<script type="application/json" id="sample-alignment">{}</script>
+<script>
+const video=document.querySelector('video'), status=document.querySelector('output');
+const alignment=JSON.parse(document.querySelector('#sample-alignment').textContent);
+function showSamples(){
+ if(!alignment.maps)return;
+ const parts=[];
+ for(const [key,m] of Object.entries(alignment.maps)){
+  if(video.currentTime>=m.valid_seconds[0] && video.currentTime<=m.valid_seconds[1]){
+   parts.push((key==='video'?'画面':'音轨')+' ≈ '+Math.round(m.sample_at_zero+video.currentTime*m.samples_per_second));
+  }
+ }
+ document.querySelector('#samples').textContent=parts.length ? alignment.reference+' · 采样点 · '+parts.join(' / ') : '';
+}
+video.addEventListener('timeupdate',showSamples);
+video.addEventListener('seeked',showSamples);
+let selected;
+function seek(button){
+ if(!button)return;
+ selected?.removeAttribute('aria-current'); selected=button;
+ button.setAttribute('aria-current','true'); video.pause();
+ video.currentTime=Math.min(video.duration,Number(button.dataset.time));
+ status.textContent=button.textContent+' · '+button.id;
+}
+document.querySelector('aside').onclick=e=>{if(e.target.matches('button')&&video.readyState)seek(e.target)};
+video.onloadedmetadata=()=>{const button=document.getElementById(location.hash.slice(1));if(button){seek(button);button.scrollIntoView({block:'nearest'})}};
+video.onerror=()=>status.textContent='无法解码录像。请检查录像路径和浏览器对录制格式的支持。';
+</script></html>

@@ -16,6 +16,7 @@ func reset() -> void:
 
 func advance(delta: float) -> void:
 	if audio_player != null and audio_player.playing and using_audio_position:
+		fallback_time_sec = audio_player.get_playback_position()
 		return
 	fallback_time_sec += delta
 

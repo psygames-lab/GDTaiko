@@ -25,6 +25,30 @@ class AssetAuditValidationTests(unittest.TestCase):
 
         self.assertTrue(any("clear license" in error for error in errors))
 
+    def test_generated_asset_audit_keeps_release_requirements(self) -> None:
+        row = dict(zip(
+            ["Asset ID", "Path", "Type", "Source", "Author", "License", "Redistribution",
+             "Commercial Use", "Status", "Include In Repo", "Include In Release", "Notes"],
+            ["font", "assets/fonts/font.ttf", "font", "upstream", "author", "SIL-OFL-1.1",
+             "yes", "yes", "release_allowed", "yes", "yes", "license bundled"],
+        ))
+        self.assertEqual(validate_rows([row]), [])
+        row.update({"License": "Project output rights (see below)", "Type": "skin"})
+        self.assertTrue(validate_rows([row]))
+        row.update({"Source": "OpenAI ImageGen, original text prompt",
+                    "Notes": "Source PNG SHA-256: " + "a" * 64})
+        self.assertEqual(validate_rows([row]), [])
+        row.update({"Source": "OpenAI Sound, original text prompt", "Type": "sfx",
+                    "Notes": "WAV SHA-256: " + "b" * 64})
+        self.assertEqual(validate_rows([row]), [])
+        self.assertTrue(validate_rows([{**row, "Notes": "unverified"}]))
+        self.assertTrue(validate_rows([{**row, "Type": "skin"}]))
+        row["Commercial Use"] = "not verified"
+        self.assertTrue(validate_rows([row]))
+        row.update({"Status": "local_reference", "Include In Repo": "no",
+                    "Include In Release": "no"})
+        self.assertEqual(validate_rows([row]), [])
+
     def test_duplicate_asset_ids_are_rejected(self) -> None:
         text = """
 | Asset ID | Path | Type | Source | Author | License | Redistribution | Commercial Use | Status | Include In Repo | Include In Release | Notes |

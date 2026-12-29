@@ -13,7 +13,11 @@ GDTaiko is an independent Godot Taiko rhythm game. OpenTaiko is used as a behavi
 - Godot project is available and `project.godot` is configured.
 - `res://scenes/Main.tscn` launches gameplay flow.
 - Sample chart/audio/note placeholders exist under `assets/sample/` and `assets/notes/`.
-- Controls: `F` (Don), `J` (Ka), `Space` (Start).
+- Controls: `F` (Don), `J` (Ka), `Space` (Start). During chart rests you can play either drum key freely and keep your combo.
+- Red drumheads with a center dot mark center hits (Don). Blue drumheads with two arcs mark rim hits (Ka). All three stages use these markings. Notes slide out of the ink feeder at the right edge. Gold bars mark drumrolls: tap either key while the bar crosses the judgment line.
+- Each tap on a yellow roll advances its own hit count and extends an existing combo. Normal Perfect/Good hits and yellow-roll taps earn 1% extra per prior combo, up to 1.50× at 50. The score caption shows the current combo multiplier.
+- The top gauge measures performance across the selected chart. Each note has a limited share, including long notes. A miss breaks the combo and preserves the points and progress already earned. The clear mark is 60%. Good earns 90% of the corresponding Perfect meter gain. The meter streak bonus reaches 15%, while the score bonus reaches 50%.
+- The comic stages give Perfect hits and combo milestones their own visual signatures. Scroll the song cards vertically, change difficulty with Left/Right, and pick a stage from the three illustrated previews. Song-folder artwork takes priority over the built-in comic jackets.
 
 ## Run
 
@@ -54,6 +58,25 @@ Focused integration verification:
 
 This compares manual/replay judgments, score, gauge, and note state with capture
 off and on. See `tools/telemetry_benchmark/` for reproducible rendered measurements.
+
+### Recorded hit timing trial
+
+Select the GDTaiko game window and application audio in OBS. Start the sibling
+PsyGodot project's `calibration/serial_mock.py RECEIPTS.json`, set the game's
+`PSYGODOT_TRIGGER_PORT` to the receiver port and `PSYGODOT_CALIBRATION` to the
+completed calibration profile. Run the following with Godot 4.6.2 in a real window.
+
+```powershell
+godot --path . --windowed --resolution 1280x720 --max-fps 60 --script res://tests/telemetry/obs_hit_trial.gd
+```
+
+The trial plays the bundled sample song and injects five spaced drum actions.
+Copy the receiver output to `received_markers.json` inside the new session in
+`output/obs-hit-trial`. Run PsyGodot's `calibration/align_samples.py SESSION_DIR
+SESSION_DIR/received_markers.json`, then `py tests/telemetry/verify_obs_hits.py
+SESSION_DIR`. The verifier clicks each response in Chrome and compares the
+displayed frame and mixed audio with the received stroke code. Results are
+saved in `hit_validation.json`. Open the session's `bench.html` to review them.
 
 ## Local Music
 

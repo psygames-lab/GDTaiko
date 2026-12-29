@@ -1,75 +1,50 @@
 extends SceneTree
 
 const HitEffectsScript := preload("res://scripts/gameplay/hit_effects.gd")
-
 var failed_count := 0
 
-
 func _init() -> void:
-	_test_spawns_hit_and_miss_effects()
+	_run.call_deferred()
 
+func _run() -> void:
+	var fx := HitEffectsScript.new()
+	get_root().add_child(fx)
+	var target := Vector2(260, 292)
+	fx.stage_id = "noir"
+	fx.spawn_hit(target, "perfect", "don")
+	var don := fx.effects.back() as HitEffectsScript.Impact
+	_assert(don.position == target and don.modulate.a == 1.0, "Start at full strength on the target")
+	_assert(don.stage_id == "noir" and not don.rim, "Center stamp uses the active stage")
+	_assert(fx.z_index < 2 and fx.z_index > 0, "Bursts stay between the target and approaching notes")
+	_assert(don.center_radius(0.19) < don.center_radius(0.0) and don.center_radius(0.60) > don.center_radius(0.0), "Center punch compresses and rebounds")
+	fx.stage_id = "parade"
+	fx.spawn_hit(target, "good", "big_ka")
+	var ka := fx.effects.back() as HitEffectsScript.Impact
+	_assert(ka.stage_id == "parade" and ka.rim and ka.scale.x > don.scale.x, "Big rim hits use a larger rim burst")
+	_assert(don.modulate.a < 0.25 and ka.modulate.a == 1.0, "The latest rapid hit owns the contact point")
+	fx.spawn_hit(target, "bad", "ka")
+	fx.spawn_miss(target)
+	for i in 20:
+		fx.spawn_roll(target, "ka")
+	_assert(fx.get_child_count() == fx.MAX_VISIBLE, "Dense rolls have a bounded number of drawing nodes")
+	var tick := fx.effects.back() as HitEffectsScript.Impact
+	_assert(tick.judgment == "roll" and tick.rim, "Roll tick follows the drum input")
+	fx.spawn_roll(target, "don", true)
+	var pop := fx.effects.back() as HitEffectsScript.Impact
+	_assert(pop.judgment == "pop" and pop.duration > tick.duration, "Balloon pop outlasts a roll tick")
+	fx._process(0.012)
+	_assert(pop.age == 0.0 and pop.modulate.a == 1.0, "The impact has one full-strength draw")
+	fx._process(0.08)
+	_assert(pop.modulate.a < 1.0 and pop.modulate.a > 0.0, "Afterglow decays")
+	fx._process(0.25)
+	_assert(fx.effects.is_empty() and not fx.is_processing(), "Expired effects release idle processing")
+	fx.spawn_miss(target)
+	fx.clear_effects()
+	_assert(fx.effects.is_empty() and not fx.is_processing(), "Restart clears feedback immediately")
+	fx.free()
 	if failed_count == 0:
 		print("PASS: HitEffects")
-		quit(0)
-	else:
-		push_error("FAIL: HitEffects tests failed with %d assertion(s)." % failed_count)
-		quit(1)
-
-
-func _test_spawns_hit_and_miss_effects() -> void:
-	var hit_effects := HitEffectsScript.new() as Node2D
-	get_root().add_child(hit_effects)
-
-	_assert(hit_effects.effects.is_empty(), "HitEffects should start with no active effects")
-
-	hit_effects.spawn_hit(Vector2(10, 20), "perfect")
-	hit_effects.spawn_hit(Vector2(20, 30), "perfect", "big_don")
-	hit_effects.spawn_miss(Vector2(30, 40))
-
-	var hit_node := _find_effect(hit_effects.effects, "hit", "perfect")
-	var big_hit_node := _find_effect(hit_effects.effects, "hit", "perfect", "big_don")
-	var miss_node := _find_effect(hit_effects.effects, "miss", "miss")
-
-	_assert(hit_effects.get_child_count() == 3, "HitEffects should add one child per spawn")
-	_assert(hit_effects.effects.size() == 3, "Effect tracker should contain all spawned effects")
-	_assert(hit_node != null, "Hit effect should be tracked with hit metadata")
-	_assert(big_hit_node != null, "Big hit effect should preserve the note kind metadata")
-	_assert(miss_node != null, "Miss effect should be tracked with miss metadata")
-	if hit_node != null:
-		_assert(hit_node.visible, "Hit effect node should be visible")
-		_assert(hit_node.get_meta("judgment") == "perfect", "Hit effect should store the judgment")
-		_assert(hit_node.get_meta("effect_type") == "hit", "Hit effect should store hit effect type")
-	if big_hit_node != null and hit_node != null:
-		_assert(big_hit_node.get_meta("note_kind") == "big_don", "Big hit effect should store note kind")
-		_assert(big_hit_node.scale.x > hit_node.scale.x, "Big hit effect should start larger than a small hit")
-
-	var hit_sprite := _sprite_from_effect(hit_node)
-	var miss_sprite := _sprite_from_effect(miss_node)
-
-	_assert(hit_sprite != null, "Hit effect should contain a Sprite2D")
-	_assert(miss_sprite != null, "Miss effect should contain a Sprite2D")
-	if hit_sprite != null and miss_sprite != null:
-		_assert(hit_sprite.modulate != miss_sprite.modulate, "Hit and miss effects should use distinct colors")
-
-	hit_effects.queue_free()
-
-
-func _find_effect(effects: Array, kind: String, judgment: String, note_kind: String = "") -> Node:
-	for effect in effects:
-		if effect.get_meta("effect_type", "") == kind and effect.get_meta("judgment", "") == judgment:
-			if note_kind != "" and effect.get_meta("note_kind", "") != note_kind:
-				continue
-			return effect
-	return null
-
-
-func _sprite_from_effect(effect: Node) -> Sprite2D:
-	if effect == null:
-		return null
-	if effect.get_child_count() == 0:
-		return null
-	return effect.get_child(0) as Sprite2D
-
+	quit(1 if failed_count else 0)
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:

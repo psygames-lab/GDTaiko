@@ -16,6 +16,10 @@ Future third-party assets must be added to `docs/ASSET_AUDIT.md` before import.
 Release-included assets must also add required attribution and license notices
 here.
 
+## Bangers
+
+Copyright 2010 The Bangers Project Authors. Bangers is distributed under the SIL Open Font License 1.1. The full license is in [assets/fonts/OFL.txt](assets/fonts/OFL.txt).
+
 ## Future Font Notices
 
 The following notices are not active release notices because these fonts are not

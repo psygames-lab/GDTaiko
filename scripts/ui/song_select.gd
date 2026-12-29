@@ -5,11 +5,16 @@ const SongFolderScanner := preload("res://scripts/song/song_folder_scanner.gd")
 const SongEntry := preload("res://scripts/song/song_entry.gd")
 const SongCourse := preload("res://scripts/song/song_course.gd")
 
-const SONG_SELECT_BACKGROUND := "res://assets/skin/night_festival/backgrounds/main_menu.png"
-const DEFAULT_COVER_PATH := "res://assets/skin/night_festival/ui/default_cover.png"
-const VIEWPORT_SIZE := Vector2(1280.0, 720.0)
+const SongStage := preload("res://scripts/theme/song_stage.gd")
+const ComicStyle := preload("res://scripts/ui/comic_style.gd")
+const MenuSfx := preload("res://scripts/audio/menu_sfx.gd")
+const CourseBadge := preload("res://scripts/ui/course_badge.gd")
+const SongJackets := preload("res://scripts/ui/song_jackets.gd")
+const INK := ComicStyle.INK
+const PAPER := ComicStyle.PAPER
 const DEFAULT_SONG_ROOTS := ["res://songs", "res://local_songs", "user://songs"]
-const WHEEL_ROW_COUNT := 5
+const ACTIVE_Y := 93.0
+const NEXT_Y := 449.0
 
 var songs: Array[SongEntry] = []
 var selected_song_index := 0
@@ -18,14 +23,33 @@ var title_label: Label
 var subtitle_label: Label
 var detail_label: Label
 var metadata_label: Label
-var list_label: Label
+var selected_difficulty_label: Label
+var index_label: Label
+var previous_button: Button
+var next_button: Button
+var previous_course_button: Button
+var next_course_button: Button
+var scroll_tween: Tween
+var outgoing_card: Panel
+var swipe_start := Vector2.ZERO
+var swipe_finger := -1
 var cover_rect: TextureRect
+var visible_jackets: Dictionary[SongEntry, Texture2D] = {}
+var background: TextureRect
+var stage_buttons: Dictionary[String, Button] = {}
+var stage_config_path := SongStage.CONFIG_PATH
+var stage_id := ""
+var stage_choice := "auto"
 var song_wheel: Control
+var active_card: Panel
+var course_scroll: ScrollContainer
 var course_strip: HBoxContainer
+var play_button: Button
 var options_button: Button
 var preview_player: AudioStreamPlayer
 var preview_fade_tween: Tween
 var preview_audio_key := ""
+var preview_position_sec := 0.0
 var preview_restart_count := 0
 var auto_load_on_ready := true
 
@@ -34,91 +58,136 @@ func _ready() -> void:
 	build()
 	if auto_load_on_ready:
 		load_song_roots(default_song_roots())
+		if not play_button.disabled:
+			play_button.grab_focus()
+		else:
+			options_button.grab_focus()
 
 
 func build() -> void:
 	if title_label != null:
 		return
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_add_background()
-	_add_background_dim(0.34)
-
+	_add_background_dim(0.74)
 	var root := Control.new()
 	root.name = "Root"
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-
-	var top_bar := HBoxContainer.new()
-	top_bar.name = "TopBar"
-	top_bar.position = Vector2(32, 20)
-	top_bar.size = Vector2(1216, 52)
-	top_bar.add_theme_constant_override("separation", 12)
-	root.add_child(top_bar)
-
-	var heading := Label.new()
-	heading.name = "Heading"
-	heading.text = "Song Select"
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_font_size_override("font_size", 30)
-	top_bar.add_child(heading)
-
-	options_button = Button.new()
-	options_button.name = "OptionsButton"
-	options_button.text = "Options"
-	options_button.custom_minimum_size = Vector2(132, 44)
-	options_button.add_theme_font_size_override("font_size", 19)
-	options_button.add_theme_stylebox_override("normal", _button_style(Color(0.08, 0.075, 0.07, 0.56), Color(0.78, 0.58, 0.34, 0.36)))
-	options_button.add_theme_stylebox_override("hover", _button_style(Color(0.15, 0.11, 0.08, 0.82), Color(0.92, 0.68, 0.36, 0.86)))
-	options_button.pressed.connect(_on_options_pressed)
-	top_bar.add_child(options_button)
-
-	var content := Control.new()
-	content.name = "Content"
-	content.position = Vector2(44.0, 84.0)
-	content.size = Vector2(1192.0, 584.0)
-	root.add_child(content)
-
-	var list_panel := Panel.new()
-	list_panel.name = "ListPanel"
-	list_panel.position = Vector2.ZERO
-	list_panel.size = Vector2(420, 584)
-	list_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.045, 0.05, 0.78), Color(0.78, 0.58, 0.35, 0.62), 2))
-	content.add_child(list_panel)
+	root.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	root.offset_left = -640
+	root.offset_top = -360
+	root.offset_right = 640
+	root.offset_bottom = 360
+	var heading := ComicStyle.sticker(ComicStyle.STAGE_INK, ComicStyle.SONG_SELECT, Rect2(34, 5, 306, 81))
+	heading.accessibility_name = "Song Select"
+	root.add_child(heading)
+	index_label = _label(root, "", Vector2(350, 27), 22, Vector2(112, 40), INK)
+	index_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	index_label.add_theme_font_override("font", ComicStyle.display_font())
+	index_label.add_theme_stylebox_override("normal", ComicStyle.strip(ComicStyle.PAINT))
+	index_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	options_button = _menu_sticker(root, "Options", ComicStyle.OPTIONS, Rect2(1054, 14, 180, 58))
+	options_button.pressed.connect(open_options)
 
 	song_wheel = Control.new()
-	song_wheel.name = "SongWheel"
-	song_wheel.position = Vector2(22, 28)
-	song_wheel.size = Vector2(376, 528)
-	list_panel.add_child(song_wheel)
-
-	var detail_panel := Panel.new()
-	detail_panel.name = "DetailPanel"
-	detail_panel.position = Vector2(462, 64)
-	detail_panel.size = Vector2(730, 378)
-	detail_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.92, 0.82, 0.63, 0.86), Color(0.78, 0.52, 0.24, 0.84), 2))
-	content.add_child(detail_panel)
-
-	cover_rect = TextureRect.new()
+	song_wheel.name = "SongCards"
+	song_wheel.position = Vector2(40, 110)
+	song_wheel.size = Vector2(870, 545)
+	song_wheel.clip_contents = true
+	root.add_child(song_wheel)
+	previous_button = _neighbor_card(-1, 2)
+	next_button = _neighbor_card(1, NEXT_Y)
+	active_card = _panel(song_wheel, "SelectedCard", Vector2(3, ACTIVE_Y), Vector2(854, 341))
+	cover_rect = _art(active_card, Vector2(9, 9), Vector2(336, 323), 18)
 	cover_rect.name = "CoverImage"
-	cover_rect.position = Vector2(36, 36)
-	cover_rect.size = Vector2(180, 180)
-	cover_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cover_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	detail_panel.add_child(cover_rect)
-
-	list_label = _label(song_wheel, "", Vector2.ZERO, 18, Vector2(1, 1))
-	list_label.visible = false
-	title_label = _label(detail_panel, "No songs", Vector2(244, 34), 32, Vector2(448, 92))
-	subtitle_label = _label(detail_panel, "", Vector2(244, 126), 20, Vector2(448, 34))
-	detail_label = _label(detail_panel, "", Vector2(244, 176), 25, Vector2(448, 46))
-	metadata_label = _label(detail_panel, "", Vector2(38, 290), 19, Vector2(650, 62))
-	for label in [title_label, subtitle_label, detail_label, metadata_label]:
-		label.add_theme_color_override("font_color", Color(0.12, 0.105, 0.085))
+	title_label = _label(active_card, "No songs", Vector2(354, 12), 37, Vector2(477, 75), INK)
+	title_label.add_theme_font_override("font", ComicStyle.display_font())
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_label.max_lines_visible = 2
+	subtitle_label = _label(active_card, "", Vector2(356, 88), 20, Vector2(470, 30), INK)
+	metadata_label = _label(active_card, "", Vector2(356, 121), 16, Vector2(470, 24), Color("#65574b"))
+	_rule(active_card, Vector2(355, 154), 472, INK)
+	var difficulty := _label(active_card, "Difficulty", Vector2(356, 159), 20, Vector2(130, 27), INK)
+	difficulty.add_theme_font_override("font", ComicStyle.display_font())
+	selected_difficulty_label = _label(active_card, "", Vector2(486, 159), 21, Vector2(341, 27), INK)
+	selected_difficulty_label.add_theme_font_override("font", ComicStyle.display_font())
+	selected_difficulty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	previous_course_button = _course_arrow("Previous difficulty", 354)
+	previous_course_button.rotation = PI
+	next_course_button = _course_arrow("Next difficulty", 782)
+	previous_course_button.pressed.connect(select_previous_course)
+	next_course_button.pressed.connect(select_next_course)
+	course_scroll = ScrollContainer.new()
+	course_scroll.name = "CourseScroll"
+	course_scroll.position = Vector2(411, 189)
+	course_scroll.size = Vector2(363, 77)
+	course_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	course_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	active_card.add_child(course_scroll)
 	course_strip = HBoxContainer.new()
 	course_strip.name = "CourseStrip"
-	course_strip.position = Vector2(244, 234)
-	course_strip.size = Vector2(448, 44)
-	course_strip.add_theme_constant_override("separation", 10)
-	detail_panel.add_child(course_strip)
+	course_strip.add_theme_constant_override("separation", 3)
+	course_scroll.add_child(course_strip)
+	detail_label = _label(active_card, "", Vector2(354, 275), 15, Vector2(262, 46), Color("#92342b"))
+	play_button = _menu_sticker(active_card, "Play", ComicStyle.PLAY, Rect2(636, 268, 191, 62))
+	play_button.disabled = true
+	play_button.pressed.connect(start_selected_course)
+
+	var stage_caption := _label(root, "Stage", Vector2(938, 101), 36, Vector2(158, 51))
+	stage_caption.add_theme_font_override("font", ComicStyle.display_font())
+	var auto_button := Button.new()
+	auto_button.text = "Auto"
+	auto_button.position = Vector2(1130, 107)
+	auto_button.size = Vector2(104, 45)
+	auto_button.focus_mode = Control.FOCUS_NONE
+	auto_button.add_theme_font_size_override("font_size", 23)
+	ComicStyle.button(auto_button)
+	root.add_child(auto_button)
+	auto_button.tooltip_text = "Use this chart's automatic stage"
+	auto_button.toggle_mode = true
+	auto_button.pressed.connect(_choose_stage.bind("auto"))
+	stage_buttons["auto"] = auto_button
+	for idx in range(1, SongStage.OPTIONS.size()):
+		var id: String = SongStage.OPTIONS[idx]
+		var button := Button.new()
+		button.name = id.capitalize()
+		button.position = Vector2(939, 164 + (idx - 1) * 164)
+		button.size = Vector2(296, 150)
+		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.toggle_mode = true
+		button.accessibility_name = id.capitalize() + " stage"
+		var lean := -10 if idx == 2 else 16
+		ComicStyle.ink_cut(button, lean, 2)
+		var plain := ComicStyle.box(PAPER, INK, 0)
+		button.add_theme_stylebox_override("normal", plain)
+		button.add_theme_stylebox_override("disabled", plain)
+		button.add_theme_stylebox_override("hover", ComicStyle.box(ComicStyle.BLUE, INK, 0))
+		var marked := ComicStyle.box(ComicStyle.GOLD, INK, 0)
+		button.add_theme_stylebox_override("pressed", marked)
+		button.add_theme_stylebox_override("hover_pressed", marked)
+		root.add_child(button)
+		var image := _art(button, Vector2(7, 7), Vector2(282, 136), lean)
+		image.texture = SongStage.load_texture(id)
+		var caption := _label(button, id.capitalize(), Vector2(-5, 2), 21, Vector2(118, 38), INK)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		caption.rotation_degrees = 2.0 if idx == 2 else -4.0
+		caption.add_theme_font_override("font", ComicStyle.display_font())
+		caption.add_theme_stylebox_override("normal", ComicStyle.strip(ComicStyle.TAPE))
+		button.pressed.connect(_choose_stage.bind(id))
+		stage_buttons[id] = button
+
+	var hints := [["↑ ↓", "Song"], ["← →", "Difficulty"], ["Enter", "Play"], ["S", "Stage"], ["O", "Options"], ["Esc", "Back"]]
+	for i in hints.size():
+		var key := _label(root, hints[i][0], Vector2(45 + 196 * i, 663), 20, Vector2(76, 37), INK)
+		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		key.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		key.add_theme_stylebox_override("normal", ComicStyle.strip(ComicStyle.PAINT))
+		if i >= 2:
+			key.add_theme_font_override("font", ComicStyle.display_font())
+		var hint := _label(root, hints[i][1], Vector2(125 + 196 * i, 663), 21, Vector2(110, 37))
+		hint.add_theme_font_override("font", ComicStyle.display_font())
 	preview_player = AudioStreamPlayer.new()
 	preview_player.name = "PreviewPlayer"
 	_ensure_audio_bus("Music")
@@ -126,10 +195,33 @@ func build() -> void:
 	add_child(preview_player)
 
 
+func _neighbor_card(step: int, y: float) -> Button:
+	var card := Button.new()
+	card.position = Vector2(27, y)
+	card.size = Vector2(810, 77)
+	card.focus_mode = Control.FOCUS_NONE
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	ComicStyle.ink_cut(card, 18, 2.5, true)
+	card.add_theme_stylebox_override("normal", ComicStyle.box(Color("#d7cab5"), INK, 0))
+	card.add_theme_stylebox_override("hover", ComicStyle.box(PAPER, INK, 0))
+	card.add_theme_stylebox_override("pressed", ComicStyle.box(ComicStyle.GOLD, INK, 0))
+	song_wheel.add_child(card)
+	var jacket := _art(card, Vector2(6, 6), Vector2(110, 65), 18)
+	jacket.name = "Jacket"
+	var title := _label(card, "", Vector2(121, 4), 26, Vector2(615, 69), INK)
+	title.name = "SongTitle"
+	title.add_theme_font_override("font", ComicStyle.display_font())
+	var arrow := ComicStyle.sticker(ComicStyle.BEAT_INK, ComicStyle.ARROW, Rect2(748, 21, 46, 35))
+	arrow.pivot_offset = arrow.size * 0.5
+	arrow.rotation_degrees = step * 90
+	card.add_child(arrow)
+	card.pressed.connect(_change_song.bind(step))
+	return card
+
+
 func load_songs(root_path: String) -> void:
 	songs = SongFolderScanner.scan(root_path)
-	selected_song_index = 0
-	selected_course_index = 0
+	_restore_selection()
 	_update_selection()
 
 
@@ -142,41 +234,125 @@ func load_song_roots(root_paths: Array) -> void:
 	for root_path in root_paths:
 		songs.append_array(SongFolderScanner.scan(String(root_path)))
 	songs.sort_custom(func(a: SongEntry, b: SongEntry) -> bool: return a.title.naturalnocasecmp_to(b.title) < 0)
-	selected_song_index = 0
-	selected_course_index = 0
+	_restore_selection()
 	_update_selection()
 
 
-func select_next_song() -> void:
-	if songs.is_empty():
-		return
-	selected_song_index = (selected_song_index + 1) % songs.size()
+func _restore_selection() -> void:
+	selected_song_index = 0
 	selected_course_index = 0
-	_update_selection(true)
+	var state := get_node_or_null("/root/SessionState") if is_inside_tree() else null
+	if state == null or state.selected_tja_path == "":
+		return
+	for song_index in songs.size():
+		var courses := songs[song_index].courses
+		for i in courses.size():
+			var course := courses[i]
+			if course.tja_path == state.selected_tja_path:
+				selected_song_index = song_index
+				selected_course_index = i
+				if course.course == state.selected_course_name and (course.course_index < 0 or course.course_index == state.selected_course_index):
+					return
+
+
+func select_next_song() -> void:
+	_change_song(1)
 
 
 func select_previous_song() -> void:
-	if songs.is_empty():
+	_change_song(-1)
+
+
+func _change_song(offset: int) -> void:
+	if songs.size() < 2 or offset == 0:
 		return
-	selected_song_index = (selected_song_index - 1 + songs.size()) % songs.size()
+	MenuSfx.cue(self, MenuSfx.MOVE)
+	var previous := active_card.duplicate(Node.DUPLICATE_SCRIPTS) as Panel
+	previous.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	selected_song_index = posmod(selected_song_index + offset, songs.size())
 	selected_course_index = 0
-	_update_selection(true)
+	_update_selection()
+	# The incoming card enters from its former place in the stack.
+	var forward := offset > 0
+	outgoing_card = previous
+	song_wheel.add_child(outgoing_card)
+	song_wheel.move_child(outgoing_card, active_card.get_index())
+	outgoing_card.position = active_card.position
+	active_card.position.y = NEXT_Y if forward else 79.0 - active_card.size.y
+	previous_button.position.y = ACTIVE_Y if forward else -previous_button.size.y
+	next_button.position.y = song_wheel.size.y if forward else ACTIVE_Y + active_card.size.y - next_button.size.y
+	scroll_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	scroll_tween.tween_property(active_card, "position:y", ACTIVE_Y, 0.24)
+	scroll_tween.tween_property(previous_button, "position:y", 2.0, 0.24)
+	scroll_tween.tween_property(next_button, "position:y", NEXT_Y, 0.24)
+	scroll_tween.tween_property(outgoing_card, "position:y", 79.0 - active_card.size.y if forward else NEXT_Y, 0.24)
+	scroll_tween.tween_property(outgoing_card, "modulate:a", 0.0, 0.12).set_delay(0.12)
+	scroll_tween.chain().tween_callback(_clear_outgoing)
+
+
+func _clear_outgoing() -> void:
+	if outgoing_card != null:
+		outgoing_card.hide()
+		outgoing_card.queue_free()
+		outgoing_card = null
+
+
+func _input(event: InputEvent) -> void:
+	if song_wheel == null:
+		return
+	# Focused GUI buttons consume arrows before _unhandled_input.
+	if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		_unhandled_input(event)
+		if not play_button.disabled:
+			play_button.grab_focus()
+		get_viewport().set_input_as_handled()
+		return
+	var pointer := -1
+	var pressed := false
+	var at := Vector2.ZERO
+	if event is InputEventMouseButton:
+		at = event.position
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if song_wheel.get_global_rect().has_point(at):
+				_change_song(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+				get_viewport().set_input_as_handled()
+			return
+		if event.button_index != MOUSE_BUTTON_LEFT or event.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		pointer = -2
+		pressed = event.pressed
+	elif event is InputEventScreenTouch:
+		pointer = event.index
+		pressed = event.pressed
+		at = event.position
+		if event.canceled:
+			swipe_finger = -1
+			return
+	else:
+		return
+	if pressed and swipe_finger == -1 and song_wheel.get_global_rect().has_point(at):
+		swipe_finger = pointer
+		swipe_start = at
+	elif not pressed and swipe_finger == pointer:
+		swipe_finger = -1
+		var travel := at - swipe_start
+		if absf(travel.y) >= 48.0 and absf(travel.y) > absf(travel.x):
+			_change_song(-signi(roundi(travel.y)))
+			get_viewport().set_input_as_handled()
 
 
 func select_next_course() -> void:
 	var song := selected_song()
 	if song == null or song.courses.is_empty():
 		return
-	selected_course_index = (selected_course_index + 1) % song.courses.size()
-	_update_selection(false)
+	_select_course(posmod(selected_course_index + 1, song.courses.size()))
 
 
 func select_previous_course() -> void:
 	var song := selected_song()
 	if song == null or song.courses.is_empty():
 		return
-	selected_course_index = (selected_course_index - 1 + song.courses.size()) % song.courses.size()
-	_update_selection(false)
+	_select_course(posmod(selected_course_index - 1, song.courses.size()))
 
 
 func selected_song() -> SongEntry:
@@ -195,10 +371,15 @@ func selected_course() -> SongCourse:
 func start_selected_course() -> void:
 	if not apply_selected_course_to_session():
 		return
+	MenuSfx.cue(self, MenuSfx.CONFIRM)
 	get_tree().change_scene_to_file("res://scenes/Gameplay.tscn")
 
 
 func open_options() -> void:
+	MenuSfx.cue(self, MenuSfx.CONFIRM)
+	var state := get_node("/root/SessionState")
+	_remember_course(state, selected_course())
+	state.options_from_song_select = true
 	get_tree().change_scene_to_file("res://scenes/Options.tscn")
 
 
@@ -209,16 +390,32 @@ func apply_selected_course_to_session() -> bool:
 	if not course.can_launch():
 		return false
 	var state := get_tree().root.get_node_or_null("SessionState")
-	if state != null:
-		state.selected_tja_path = course.tja_path
-		state.selected_audio_path = course.wave
-		state.selected_course_name = course.course
-		state.selected_course_index = course.course_index if course.course_index >= 0 else selected_course_index
+	_remember_course(state, course)
 	return state != null
 
 
+func _remember_course(state: Node, course: SongCourse) -> void:
+	if state == null or course == null:
+		return
+	state.selected_tja_path = course.tja_path
+	state.selected_audio_path = course.wave
+	state.selected_course_name = course.course
+	state.selected_course_index = course.course_index if course.course_index >= 0 else selected_course_index
+	state.selected_cover_path = selected_song().cover_path
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_down"):
+	if event.is_action_pressed("ui_cancel"):
+		MenuSfx.cue(self, MenuSfx.BACK)
+		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file("res://scenes/Main.tscn")
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_O:
+		get_viewport().set_input_as_handled()
+		open_options()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_S and not stage_buttons["auto"].disabled:
+		_choose_stage(SongStage.OPTIONS[posmod(SongStage.OPTIONS.find(stage_choice) + 1, SongStage.OPTIONS.size())])
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_down"):
 		select_next_song()
 	elif event.is_action_pressed("ui_up"):
 		select_previous_song()
@@ -230,259 +427,217 @@ func _unhandled_input(event: InputEvent) -> void:
 		start_selected_course()
 
 
-func _on_options_pressed() -> void:
-	open_options()
-
-
-func _update_selection(restart_preview: bool = true) -> void:
+func _update_selection() -> void:
 	build()
-	if songs.is_empty():
-		_update_song_wheel()
+	if scroll_tween:
+		scroll_tween.kill()
+	_clear_outgoing()
+	active_card.position.y = ACTIVE_Y
+	previous_button.position.y = 2.0
+	next_button.position.y = NEXT_Y
+	var jackets: Dictionary[SongEntry, Texture2D] = {}
+	if not songs.is_empty():
+		for step in [-1, 0, 1]:
+			var entry := songs[posmod(selected_song_index + step, songs.size())]
+			if not jackets.has(entry):
+				jackets[entry] = visible_jackets[entry] if visible_jackets.has(entry) else SongJackets.texture_for(entry)
+	visible_jackets = jackets
+	index_label.text = "%02d / %02d" % [selected_song_index + 1, songs.size()] if not songs.is_empty() else "0 / 0"
+	for step: int in [-1, 1]:
+		var card := previous_button if step < 0 else next_button
+		card.visible = songs.size() > 1
+		if card.visible:
+			var neighbor := songs[posmod(selected_song_index + step, songs.size())]
+			(card.get_node("Jacket") as TextureRect).texture = visible_jackets[neighbor]
+			(card.get_node("SongTitle") as Label).text = _normalize_display_text(neighbor.title)
+			card.accessibility_name = neighbor.title
+		else:
+			(card.get_node("Jacket") as TextureRect).texture = null
+	var song := selected_song()
+	if song == null:
+		cover_rect.texture = null
 		title_label.text = "No songs"
+		title_label.tooltip_text = ""
 		subtitle_label.text = ""
 		detail_label.text = ""
 		metadata_label.text = ""
-		_update_cover(null)
+		selected_difficulty_label.text = ""
+		_update_stage()
 		_update_course_strip(null)
+		play_button.disabled = true
 		_stop_preview()
 		return
-
-	var song := selected_song()
-	var course := selected_course()
-	_update_song_wheel()
+	cover_rect.texture = visible_jackets[song]
 	title_label.text = _normalize_display_text(song.title)
+	title_label.tooltip_text = title_label.text
 	subtitle_label.text = _normalize_display_text(song.subtitle)
-	metadata_label.text = _metadata_text(song)
-	_update_cover(song)
 	_update_course_strip(song)
+	_select_course(selected_course_index)
+	_update_preview(song)
+
+
+func _select_course(index: int) -> void:
+	if index != selected_course_index:
+		MenuSfx.cue(self, MenuSfx.MOVE)
+	selected_course_index = index
+	var course := selected_course()
+	_update_stage()
+	metadata_label.text = _metadata_text(selected_song(), course.genre if course != null else "")
+	play_button.disabled = course == null or not course.can_launch()
 	if course == null:
+		selected_difficulty_label.text = ""
 		detail_label.text = "No courses"
-	elif course.audio_missing:
-		detail_label.text = "%s  Missing audio: %s" % [_course_display_text(course), course.expected_audio_path.get_file()]
+		return
+	var selected := course_strip.get_child(index) as Button
+	selected.button_pressed = true
+	selected_difficulty_label.text = selected.tooltip_text
+	course_scroll.ensure_control_visible(selected)
+	if is_inside_tree():
+		_reveal_selected_course.call_deferred()
+	if course.audio_missing:
+		detail_label.text = "Missing audio: %s" % course.expected_audio_path.get_file()
 	else:
-		detail_label.text = _course_display_text(course)
-	if restart_preview:
-		_update_preview(song)
+		detail_label.text = ""
 
 
-func _label(parent: Node, text: String, label_position: Vector2, font_size: int, label_size: Vector2) -> Label:
+func _reveal_selected_course() -> void:
+	# Newly rebuilt badges receive their positions during the container layout pass.
+	if selected_course_index < course_strip.get_child_count():
+		course_scroll.ensure_control_visible(course_strip.get_child(selected_course_index))
+
+
+func _label(parent: Node, word: String, at: Vector2, font_size: int, extent: Vector2, color: Color = PAPER) -> Label:
 	var label := Label.new()
-	label.text = text
-	label.position = label_position
-	label.size = label_size
-	label.custom_minimum_size = label_size
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = word
+	label.position = at
+	label.size = extent
+	label.clip_text = true
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
+	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
 
 
-func _add_background() -> void:
-	var texture := _load_png_texture(SONG_SELECT_BACKGROUND)
-	if texture != null:
-		var background := TextureRect.new()
-		background.name = "Background"
-		background.position = Vector2.ZERO
-		background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		background.stretch_mode = TextureRect.STRETCH_SCALE
-		background.texture = texture
-		add_child(background)
-		background.size = VIEWPORT_SIZE
-		return
+func _rule(parent: Control, at: Vector2, width: float, color: Color) -> void:
+	var line := Polygon2D.new()
+	line.position = at
+	line.polygon = PackedVector2Array([
+		Vector2(0, 3), Vector2(21, -1), Vector2(width * 0.65, 1), Vector2(width, -1),
+		Vector2(width - 36, 2), Vector2(width - 22, 3), Vector2(width * 0.3, 4), Vector2(32, 3),
+	])
+	line.antialiased = true
+	line.color = color
+	parent.add_child(line)
 
-	var fallback := ColorRect.new()
-	fallback.name = "Background"
-	fallback.color = Color(0.035, 0.04, 0.055)
-	fallback.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(fallback)
+
+func _panel(parent: Control, node_name: String, at: Vector2, extent: Vector2) -> Panel:
+	var panel := Panel.new()
+	panel.name = node_name
+	panel.position = at
+	panel.size = extent
+	ComicStyle.ink_cut(panel, 16, 3.5, true)
+	panel.add_theme_stylebox_override("panel", ComicStyle.box(PAPER, INK, 0))
+	parent.add_child(panel)
+	return panel
+
+
+func _course_arrow(caption: String, x: float) -> Button:
+	var button := Button.new()
+	button.position = Vector2(x, 204)
+	button.size = Vector2(48, 37)
+	button.pivot_offset = button.size * 0.5
+	button.focus_mode = Control.FOCUS_NONE
+	ComicStyle.sticker_button(button, caption, ComicStyle.BEAT_INK, ComicStyle.ARROW)
+	active_card.add_child(button)
+	return button
+
+
+func _menu_sticker(parent: Control, caption: String, region: Rect2, bounds: Rect2) -> Button:
+	var button := Button.new()
+	button.position = bounds.position
+	button.size = bounds.size
+	ComicStyle.sticker_button(button, caption, ComicStyle.MENU_INK, region)
+	parent.add_child(button)
+	return button
+
+
+func _art(parent: Control, at: Vector2, extent: Vector2, lean: float) -> TextureRect:
+	var image := TextureRect.new()
+	image.position = at
+	image.size = extent
+	ComicStyle.ink_cut(image, lean, 1.6)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(image)
+	return image
+
+
+func _add_background() -> void:
+	background = TextureRect.new()
+	background.name = "Background"
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _add_background_dim(alpha: float) -> void:
 	var dim := ColorRect.new()
 	dim.name = "BackgroundDim"
 	dim.color = Color(0.0, 0.0, 0.0, alpha)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func _load_png_texture(path: String) -> Texture2D:
-	if ResourceLoader.exists(path):
-		var texture := load(path)
-		if texture is Texture2D:
-			return texture
-	var image := Image.load_from_file(path)
-	if image == null or image.is_empty():
-		return null
-	return ImageTexture.create_from_image(image)
-
-
-func _update_cover(song: SongEntry) -> void:
-	if cover_rect == null:
+func _choose_stage(id: String) -> void:
+	var course := selected_course()
+	if course == null:
 		return
-	var cover_path := DEFAULT_COVER_PATH
-	if song != null and song.cover_path != "" and FileAccess.file_exists(song.cover_path):
-		cover_path = song.cover_path
-	var texture := _load_png_texture(cover_path)
-	if texture == null and cover_path != DEFAULT_COVER_PATH:
-		texture = _load_png_texture(DEFAULT_COVER_PATH)
-		cover_path = DEFAULT_COVER_PATH
-	cover_rect.texture = texture
-	cover_rect.set_meta("cover_path", cover_path)
+	var error := SongStage.set_override(course.tja_path, id, stage_config_path)
+	if error != OK:
+		push_warning("Could not save song stage: " + error_string(error))
+	elif id != stage_choice:
+		MenuSfx.cue(self, MenuSfx.MOVE)
+	_update_stage()
 
 
-func _song_has_missing_audio(song: SongEntry) -> bool:
-	for course in song.courses:
-		if course.audio_missing:
-			return true
-	return false
-
-
-func _update_song_wheel() -> void:
-	if song_wheel == null:
-		return
-	for child in song_wheel.get_children():
-		if child != list_label:
-			song_wheel.remove_child(child)
-			child.free()
-	if songs.is_empty():
-		return
-
-	var center_y := song_wheel.size.y * 0.5
-	var row_height := 84.0
-	var start_offset := -int(WHEEL_ROW_COUNT / 2)
-	for row in range(WHEEL_ROW_COUNT):
-		var offset := start_offset + row
-		var song_index := (selected_song_index + offset + songs.size()) % songs.size()
-		var is_selected := offset == 0
-		var distance: int = abs(offset)
-		var panel := Panel.new()
-		panel.name = "SongRow%d" % row
-		panel.position = Vector2(0.0, center_y + (offset * row_height) - 34.0)
-		panel.size = Vector2(song_wheel.size.x, 68.0)
-		panel.scale = Vector2.ONE * (1.0 if is_selected else 0.94)
-		panel.modulate = Color(1.0, 1.0, 1.0, 1.0 - (0.18 * distance))
-		panel.add_theme_stylebox_override("panel", _panel_style(
-			Color(0.15, 0.11, 0.08, 0.88) if is_selected else Color(0.04, 0.05, 0.055, 0.56),
-			Color(0.92, 0.67, 0.34, 0.92) if is_selected else Color(0.72, 0.55, 0.34, 0.26),
-			2 if is_selected else 1
-		))
-		song_wheel.add_child(panel)
-
-		var title := Label.new()
-		title.name = "Title"
-		title.position = Vector2(18, 9)
-		title.size = Vector2(panel.size.x - 36.0, 28.0)
-		title.text = _ellipsize(_normalize_display_text(songs[song_index].title), 34)
-		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		title.add_theme_font_size_override("font_size", 23 if is_selected else 19)
-		title.add_theme_color_override("font_color", Color(0.98, 0.92, 0.78) if is_selected else Color(0.82, 0.84, 0.80))
-		panel.add_child(title)
-
-		var meta := Label.new()
-		meta.name = "Meta"
-		meta.position = Vector2(18, 38)
-		meta.size = Vector2(panel.size.x - 36.0, 22.0)
-		meta.text = _song_row_meta(songs[song_index])
-		meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		meta.add_theme_font_size_override("font_size", 15)
-		meta.add_theme_color_override("font_color", Color(0.90, 0.74, 0.48) if is_selected else Color(0.56, 0.60, 0.58))
-		panel.add_child(meta)
+func _update_stage() -> void:
+	var course := selected_course()
+	stage_choice = SongStage.get_override(course.tja_path, stage_config_path) if course != null else "auto"
+	var path := course.tja_path if course != null else ""
+	var genre := course.genre if course != null else ""
+	stage_id = SongStage.auto_for_chart(path, genre) if stage_choice == "auto" else stage_choice
+	for id: String in stage_buttons:
+		var button := stage_buttons[id]
+		button.disabled = path.is_empty()
+		button.set_pressed_no_signal((id == "auto" and stage_choice == "auto") or id == stage_id)
+	background.texture = (stage_buttons[stage_id].get_child(0) as TextureRect).texture
 
 
 func _update_course_strip(song: SongEntry) -> void:
-	if course_strip == null:
-		return
 	for child in course_strip.get_children():
 		course_strip.remove_child(child)
 		child.free()
+	previous_course_button.disabled = song == null or song.courses.size() < 2
+	next_course_button.disabled = previous_course_button.disabled
 	if song == null:
 		return
+	var group := ButtonGroup.new()
 	for i in range(song.courses.size()):
 		var course := song.courses[i]
-		var selected := i == selected_course_index
-		var badge := Panel.new()
+		var badge := CourseBadge.new()
 		badge.name = "CourseBadge%d" % i
-		badge.custom_minimum_size = Vector2(118, 38)
-		badge.add_theme_stylebox_override("panel", _panel_style(
-			_course_color(course.course, 0.88) if selected else Color(0.16, 0.14, 0.12, 0.38),
-			Color(0.12, 0.10, 0.08, 0.42),
-			1
-		))
+		badge.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		badge.set_course(course.course, course.level)
+		badge.button_group = group
+		badge.pressed.connect(_select_course.bind(i))
 		course_strip.add_child(badge)
-
-		var label := Label.new()
-		label.position = Vector2(10, 7)
-		label.size = Vector2(98, 24)
-		label.text = "%s %d" % [_course_icon(course.course), course.level]
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 18)
-		label.add_theme_color_override("font_color", Color.WHITE if selected else Color(0.80, 0.78, 0.72))
-		badge.add_child(label)
-
-
-func _song_row_meta(song: SongEntry) -> String:
-	var parts: Array[String] = []
-	if song.genre != "":
-		parts.append(_normalize_display_text(song.genre))
-	if not song.courses.is_empty():
-		parts.append("%d courses" % song.courses.size())
-	if _song_has_missing_audio(song):
-		parts.append("missing audio")
-	return " / ".join(parts)
-
-
-func _course_display_text(course: SongCourse) -> String:
-	return "%s %s  Level %d" % [_course_icon(course.course), _course_name(course.course), course.level]
-
-
-func _course_icon(course_name: String) -> String:
-	match course_name.to_lower():
-		"easy":
-			return "[E]"
-		"normal":
-			return "[N]"
-		"hard":
-			return "[H]"
-		"oni":
-			return "[O]"
-		"edit":
-			return "[X]"
-		_:
-			return "[?]"
-
-
-func _course_name(course_name: String) -> String:
-	match course_name.to_lower():
-		"easy":
-			return "Easy"
-		"normal":
-			return "Normal"
-		"hard":
-			return "Hard"
-		"oni":
-			return "Oni"
-		"edit":
-			return "Edit"
-		_:
-			return _normalize_display_text(course_name)
-
-
-func _course_color(course_name: String, alpha: float) -> Color:
-	match course_name.to_lower():
-		"easy":
-			return Color(0.20, 0.62, 0.42, alpha)
-		"normal":
-			return Color(0.28, 0.47, 0.86, alpha)
-		"hard":
-			return Color(0.82, 0.48, 0.18, alpha)
-		"oni":
-			return Color(0.74, 0.18, 0.18, alpha)
-		"edit":
-			return Color(0.54, 0.31, 0.75, alpha)
-		_:
-			return Color(0.46, 0.46, 0.46, alpha)
 
 
 func _normalize_display_text(value: String) -> String:
@@ -492,61 +647,22 @@ func _normalize_display_text(value: String) -> String:
 	return text
 
 
-func _ellipsize(value: String, max_chars: int) -> String:
-	if value.length() <= max_chars:
-		return value
-	return value.left(max_chars - 3) + "..."
 
-
-func _panel_style(fill: Color, border: Color, border_width: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(border_width)
-	style.corner_radius_top_left = 7
-	style.corner_radius_top_right = 7
-	style.corner_radius_bottom_left = 7
-	style.corner_radius_bottom_right = 7
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.26)
-	style.shadow_size = 8
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	return style
-
-
-func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	return style
-
-
-func _metadata_text(song: SongEntry) -> String:
+func _metadata_text(song: SongEntry, genre: String) -> String:
 	var parts: Array[String] = []
-	if song.genre != "":
-		parts.append("Genre: %s" % _normalize_display_text(song.genre))
+	if genre != "":
+		parts.append(_normalize_display_text(genre))
 	if song.maker != "":
-		parts.append("Maker: %s" % _normalize_display_text(song.maker))
-	var course_parts: Array[String] = []
-	for course in song.courses:
-		course_parts.append(_course_display_text(course))
-	if not course_parts.is_empty():
-		parts.append("Courses: %s" % ", ".join(course_parts))
-	return "  |  ".join(parts)
+		parts.append("Chart by " + _normalize_display_text(song.maker))
+	return "    /    ".join(parts)
 
 
 func _update_preview(song: SongEntry) -> void:
 	if preview_player == null:
 		return
 	if preview_audio_key == song.preview_audio_path and preview_player.stream != null:
-		return
+		if is_equal_approx(preview_position_sec, song.preview_position(preview_player.stream.get_length())):
+			return
 	_stop_preview()
 	if song.preview_audio_path == "" or not FileAccess.file_exists(song.preview_audio_path):
 		return
@@ -556,8 +672,9 @@ func _update_preview(song: SongEntry) -> void:
 	preview_audio_key = song.preview_audio_path
 	preview_restart_count += 1
 	preview_player.stream = stream
+	preview_position_sec = song.preview_position(stream.get_length())
 	preview_player.volume_db = linear_to_db(0.01)
-	preview_player.play(song.preview_start_sec)
+	preview_player.play(preview_position_sec)
 	preview_fade_tween = create_tween()
 	preview_fade_tween.tween_property(preview_player, "volume_db", linear_to_db(1.0), 0.25)
 

@@ -1,0 +1,16 @@
+TITLE:Song Outro
+BPM:120
+WAVE:res://assets/sample/sample.ogg
+COURSE:Easy
+#START
+1000,
+#END
+COURSE:Hard
+#START
+0,
+0,
+0,
+0,
+0,
+0010,
+#END

@@ -12,26 +12,30 @@
 
 ---
 
+## Comic presentation pass
+
+Verify vertical song cards, graphical course badges, visible stage choices and the illustrated drum input indicator. Keep the painted background characters still during play. Check each combo tier and keep feedback clear of incoming notes.
+
 ## 1. Project Positioning
 
-`GDTaiko` is not a PsyGodot example and should not live inside `E:\03_tools\psygodot\examples`.
+`GDTaiko` is not a PsyGodot example and should not live inside `E:\03_tools\psygames-lab\psygodot\examples`.
 
 Recommended location:
 
 ```text
-E:\10_创作\GDTaiko
+E:\03_tools\psygames-lab\GDTaiko
 ```
 
 Project split:
 
 ```text
-E:\03_tools\psygodot
+E:\03_tools\psygames-lab\psygodot
   PsyGodot research/runtime project and lightweight rhythm_drum demo.
 
 E:\03_tools\Drum2Taiko
   Offline drum-event and auto-charting toolchain.
 
-E:\10_创作\GDTaiko
+E:\03_tools\psygames-lab\GDTaiko
   Independent Godot Taiko game/runtime inspired by OpenTaiko behavior.
 ```
 
@@ -54,7 +58,7 @@ The project should be built in phases.
 ### Current Work: Optional PsyGodot Integration
 
 - Develop GDTaiko independently at `E:\03_tools\psygames-lab\GDTaiko`.
-- Keep PsyGodot generic in the sibling `psygodot` repository.
+- Keep PsyGodot generic in the `psygodot` repository beside `GDTaiko`.
 - Add game-neutral event notifications and a separate optional capture bridge.
 - Preserve game timing, judgment, scoring, and UI behavior.
 - Use bounded buffering and background writes; no HED conversion or synchronous

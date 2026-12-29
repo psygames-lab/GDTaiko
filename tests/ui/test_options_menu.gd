@@ -9,6 +9,7 @@ class FakeConfig:
 	var master_volume := 0.75
 	var music_volume := 0.4
 	var sfx_volume := 0.9
+	var drum_kit := "taiko"
 	var fullscreen := true
 	var show_debug_monitor := false
 	var don_keys := [KEY_D]
@@ -49,11 +50,16 @@ func _test_defaults() -> void:
 	var panel := menu.get_node_or_null("OptionsPanel") as Control
 	_assert(panel != null and panel.position.x >= 220.0, "Options panel should be centered away from the left edge")
 	_assert(panel != null and panel.size.x <= 860.0, "Options panel should keep a focused content width")
-	_assert(panel != null and panel.modulate.a <= 0.9, "Options panel should blend with the background instead of sitting as an opaque card")
+	_assert(panel.material is ShaderMaterial and panel.material.shader == OptionsMenuScript.ComicStyle.INK_CUT, "Options and song cards share the cut paper silhouette")
+	for slider: HSlider in [menu.master_volume_slider, menu.music_volume_slider, menu.sfx_volume_slider]:
+		_assert(slider.get_theme_icon("grabber").get_width() >= 30, "The volume knob keeps a generous grab area")
+		_assert(slider.get_theme_icon("grabber_highlight").get_size() == slider.get_theme_icon("grabber").get_size(), "Hover must not shift the volume scale")
+	for toggle: CheckBox in [menu.fullscreen_checkbox, menu.debug_monitor_checkbox]:
+		_assert(toggle.has_theme_icon_override("checked") and toggle.has_theme_icon_override("unchecked"), "Both states replace the default checkbox")
 	var container := menu.get_node_or_null("OptionsPanel/OptionsContainer") as VBoxContainer
 	_assert(container != null and container.position.x >= 48.0, "Options content should have panel padding")
-	var title := menu.get_node_or_null("OptionsPanel/OptionsContainer/Header/Title") as Label
-	_assert(title != null and title.get_theme_font_size("font_size") >= 44, "Options title should use the larger menu heading size")
+	var title := menu.get_node_or_null("OptionsPanel/OptionsContainer/Header/Title") as TextureRect
+	_assert(title != null and title.texture is AtlasTexture and title.accessibility_name == "Options", "Options title uses the menu lettering")
 	var chart_label: Label = null
 	if container != null:
 		chart_label = container.get_child(1).get_child(0) as Label
@@ -112,6 +118,22 @@ func _test_config_loading_and_updates() -> void:
 	menu._on_fullscreen_toggled(false)
 	menu.debug_monitor_checkbox.button_pressed = true
 	menu._on_debug_monitor_toggled(true)
+	var kit_row: HBoxContainer = menu.kit_select.get_parent()
+	var rim_audition := kit_row.get_child(-1) as Button
+	var kits := ["taiko", "deep", "snap", "snare"]
+	_assert(menu.kit_select.item_count == kits.size(), "Three taiko kits and marching snare are selectable")
+	for index in menu.kit_select.item_count:
+		var kit: String = kits[index]
+		var prefix := "" if kit == "taiko" else kit + "_"
+		menu.kit_select.select(index)
+		menu.kit_select.item_selected.emit(index)
+		_assert(config.drum_kit == kit, "Selecting a kit saves its ID: " + kit)
+		_assert(menu.kit_preview.stream.resource_path == "res://assets/sfx/" + prefix + "don.wav", "Audition center: " + kit)
+		rim_audition.pressed.emit()
+		_assert(menu.kit_preview.stream.resource_path == "res://assets/sfx/" + prefix + "ka.wav", "Audition rim: " + kit)
+		menu.kit_select.select(0)
+		menu.set_config(config)
+		_assert(menu.kit_select.selected == index, "Restoring the kit selection: " + kit)
 
 	_assert(menu.chart_offset_spin.value == 25, "Chart offset widget should show set value")
 	_assert(config.chart_offset_ms == 25, "Menu change should write chart offset to config")

@@ -4,6 +4,7 @@ const SongSelect := preload("res://scripts/ui/song_select.gd")
 const SessionStateScript := preload("res://scripts/app/session_state.gd")
 const SongEntry := preload("res://scripts/song/song_entry.gd")
 const SongCourse := preload("res://scripts/song/song_course.gd")
+const CourseBadge := preload("res://scripts/ui/course_badge.gd")
 
 var failed_count := 0
 
@@ -19,66 +20,117 @@ func _run_tests() -> void:
 	scene.free()
 
 	var select := SongSelect.new()
+	select.stage_config_path = "user://test_song_stages_%d.cfg" % Time.get_ticks_usec()
 	select.auto_load_on_ready = false
 	select.build()
 	get_root().add_child(select)
-	_assert(select.get_node_or_null("Root/TopBar/OptionsButton") != null, "Song select should show an Options button")
-	_assert(select.get_node_or_null("BackgroundDim") is ColorRect, "Song select should dim the background behind panels")
-	var background := select.get_node_or_null("Background") as TextureRect
-	_assert(background != null and background.stretch_mode == TextureRect.STRETCH_SCALE, "Song select background should scale the full image without cropping")
-	_assert(background != null and background.expand_mode == TextureRect.EXPAND_IGNORE_SIZE, "Song select background should ignore texture minimum size")
-	_assert(background != null and background.size == Vector2(1280, 720), "Song select background should fill the 1280x720 viewport")
-	_assert(select.get_node_or_null("Root/Content/ListPanel") is Panel, "Song select list should use a native themed panel")
-	_assert(select.get_node_or_null("Root/Content/ListPanel/SongWheel") is Control, "Song select should use a focused song wheel")
-	_assert(select.get_node_or_null("Root/Content/DetailPanel") is Panel, "Song select details should use a native themed panel")
-	_assert(select.get_node_or_null("Root/Content/DetailPanel/CoverImage") is TextureRect, "Song select details should show a cover image")
-	_assert(select.get_node_or_null("Root/Content/DetailPanel/CourseStrip") is HBoxContainer, "Song select should show course icon buttons")
+	_assert(select.options_button != null, "Song select should show an Options button")
+	var background := select.background
+	_assert(select.active_card.is_ancestor_of(select.cover_rect) and select.active_card.is_ancestor_of(select.course_strip), "The active card contains both the song jacket and course controls")
+	for id: String in ["rooftop", "parade", "noir"]:
+		var stage_button := select.stage_buttons[id]
+		_assert(stage_button.visible and (stage_button.get_child(0) as TextureRect).texture != null, "Stage thumbnail is always visible: " + id)
+	_assert(select.song_wheel != null and select.course_strip != null, "Card stack exposes difficulty icons")
 	_assert(SongSelect.default_song_roots().has("res://local_songs"), "Song select should scan project-local ignored songs")
-	var content := select.get_node_or_null("Root/Content") as Control
-	_assert(content != null and content.position.x >= 40.0, "Song select content should keep a safe left margin")
-	var detail_panel := select.get_node_or_null("Root/Content/DetailPanel") as Control
-	_assert(detail_panel != null and detail_panel.position.x >= 450.0, "Song select detail panel should stay in the right column")
-	_assert(select.list_label != null and select.list_label.get_parent().name == "SongWheel", "Song list text should be inside the song wheel")
-	_assert(select.title_label != null and select.title_label.get_parent().name == "DetailPanel", "Song title should be inside the detail panel")
+	select.load_song_roots([])
+	_assert(select.play_button.disabled and not select.next_button.visible and select.title_label.text == "No songs", "Empty library should disable browsing and play")
+	_assert(select.selected_difficulty_label.text.is_empty(), "Empty library should show no difficulty summary")
 	select.songs = [
 		_song("Alpha", "res://songs/alpha", "Oni", 7, "alpha_oni.tja", "alpha.ogg"),
-		_song("Beta", "res://songs/beta", "Normal", 3, "beta_normal.tja", "beta.ogg"),
+		_song("Beta", "res://songs/beta", "1", 3, "beta_normal.tja", "beta.ogg"),
 	]
 	select.songs[0].subtitle = "First"
 	select.songs[0].genre = "Variety"
+	select.songs[0].courses[0].genre = "Variety"
 	select.songs[0].maker = "Mapper"
 	select.songs[0].cover_path = "res://assets/notes/note_don.png"
 	select.songs[0].preview_audio_path = "res://assets/sample/sample.ogg"
 	select.songs[0].preview_start_sec = 2.25
 	select._update_selection()
+	_assert(is_equal_approx(select.preview_position_sec, 2.25), "Audio previews should use the authored DEMOSTART")
 
 	_assert(select.title_label.text == "Alpha", "Song select should show selected title")
 	_assert(select.subtitle_label.text == "First", "Song select should show selected subtitle")
-	_assert(select.detail_label.text.contains("Oni"), "Song select should show selected course")
+	var oni_button := select.course_strip.get_child(0) as Button
+	_assert(oni_button.button_pressed and oni_button.get("tier") == 3 and oni_button.get("level") == 7, "The selected Oni sticker retains the chart level")
+	_assert(oni_button.accessibility_name.contains("Oni") and oni_button.tooltip_text.contains("7"), "Graphical course badge retains accessible identification")
+	var tower_badge := CourseBadge.new()
+	tower_badge.set_course("5", 30)
+	_assert(tower_badge.short_title == "TWR" and tower_badge.level == 30 and tower_badge.tooltip_text == "Tower · Level 30", "Special tiers use a distinct abbreviation and keep their actual level")
+	tower_badge.free()
+	_assert(select.selected_difficulty_label.visible and select.selected_difficulty_label.text == "Oni · Level 7", "Selected course name and level should be visible without hovering")
 	_assert(select.metadata_label.text.contains("Variety"), "Song select should show genre metadata")
 	_assert(select.metadata_label.text.contains("Mapper"), "Song select should show maker metadata")
-	_assert(select.metadata_label.text.contains("[O] Oni  Level 7"), "Song select should show course list with difficulty icon")
 	_assert(select.cover_rect.texture != null, "Song select should load the selected song cover texture")
-	_assert(select.cover_rect.get_meta("cover_path", "") == "res://assets/notes/note_don.png", "Song select should prefer the song folder cover when present")
-	select.select_next_song()
+	_assert(select.cover_rect.texture.resource_path == select.songs[0].cover_path, "Song select should prefer the song folder cover when present")
+	select.next_button.pressed.emit()
+	_assert(select.active_card.position.y > select.ACTIVE_Y, "Next song should slide in from the bottom")
+	_assert((select.previous_button.get_node("SongTitle") as Label).text == "Alpha", "The former selection is the previous card")
 	_assert(select.title_label.text == "Beta", "Down navigation should select next song")
-	_assert(select.cover_rect.texture != null and select.cover_rect.get_meta("cover_path", "") == SongSelect.DEFAULT_COVER_PATH, "Song select should use the default cover when a song has no cover image")
+	_assert(select.selected_difficulty_label.text == "Normal · Level 3", "Switching songs should show the mapped name and level for a numeric difficulty")
+	_assert(select.cover_rect.texture != null and select.cover_rect.texture != background.texture, "Missing covers get a separate illustrated jacket")
 	_assert(select.preview_player != null, "Song select should create a preview player")
 	_assert(select.preview_player.bus == "Music", "Song preview should use the Music audio bus")
-	select.select_previous_song()
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = select.song_wheel.global_position + Vector2(130, 100)
+	touch.pressed = true
+	select._input(touch)
+	touch.position.y += 160
+	touch.pressed = false
+	select._input(touch)
+	_assert(select.active_card.position.y < select.ACTIVE_Y, "Reverse touch swipe starts from above even during a transition")
+	await create_timer(0.4).timeout
+	_assert(is_equal_approx(select.active_card.position.y, select.ACTIVE_Y), "Rapid browsing settles on the active card")
 	_assert(select.title_label.text == "Alpha", "Up navigation should select previous song")
+	var wheel := InputEventMouseButton.new()
+	wheel.position = select.song_wheel.global_position + Vector2(200, 200)
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	select._input(wheel)
+	_assert(select.title_label.text == "Beta", "Mouse wheel scrolls the card stack")
+	var up := InputEventAction.new()
+	up.action = "ui_up"
+	up.pressed = true
+	select._unhandled_input(up)
+	_assert(select.title_label.text == "Alpha", "Up action scrolls back to Alpha")
 	var course := SongCourse.new()
 	course.course = "Hard"
 	course.level = 5
+	course.genre = "Jazz"
 	course.tja_path = "res://songs/alpha/alpha_hard.tja"
 	course.wave = "res://songs/alpha/hard.ogg"
 	select.songs[0].courses.append(course)
+	select._update_selection()
+	oni_button = select.course_strip.get_child(0) as Button
 	var preview_restart_count := select.preview_restart_count
-	select.select_next_course()
+	select.next_course_button.pressed.emit()
 	_assert(select.selected_course_index == 1, "Right navigation should select next course")
 	_assert(select.selected_course().course == "Hard", "Selected course should update")
-	_assert(select.detail_label.text.contains("[H]"), "Selected course should show a difficulty icon")
+	var hard_button := select.course_strip.get_child(1) as Button
+	_assert(hard_button.button_pressed and not oni_button.button_pressed, "One course stays selected")
+	oni_button.pressed.emit()
+	_assert(select.selected_course_index == 0 and oni_button.button_pressed, "Click should select the course")
+	var left := InputEventAction.new()
+	left.action = "ui_left"
+	left.pressed = true
+	select._input(left)
+	_assert(hard_button.button_pressed and not select.play_button.disabled, "Course keyboard navigation wraps after a click")
+	_assert(select.selected_difficulty_label.text == "Hard · Level 5", "Difficulty summary should follow keyboard selection")
 	_assert(select.preview_restart_count == preview_restart_count, "Changing course difficulty should not restart song preview audio")
+	_assert(select.stage_id == "noir" and select.metadata_label.text.contains("Jazz"), "Auto should follow the selected course's genre")
+	select.stage_buttons["parade"].pressed.emit()
+	_assert(select.stage_id == "parade" and select.stage_buttons["parade"].button_pressed and not select.stage_buttons["auto"].button_pressed, "Manual choice should immediately change stage")
+	select.select_previous_course()
+	_assert(select.stage_id == "parade" and select.cover_rect.texture.resource_path == select.songs[0].cover_path, "Song preference applies across difficulties and keeps the real cover")
+	_assert(select.preview_restart_count == preview_restart_count, "Stage changes should preserve the preview")
+	select.select_next_song()
+	_assert(select.stage_id == select.SongStage.auto_for_chart(select.selected_course().tja_path, select.selected_course().genre) and select.stage_buttons["auto"].button_pressed, "Other songs should retain Auto")
+	select.select_previous_song()
+	_assert(select.stage_id == "parade" and select.stage_buttons["parade"].button_pressed and not select.stage_buttons["auto"].button_pressed, "Returning to a song should restore its stage")
+	select.select_next_course()
+	select.stage_buttons["auto"].pressed.emit()
+	_assert(select.stage_id == "noir" and select.stage_buttons["auto"].button_pressed, "Auto should restore genre mapping")
 	var state = get_root().get_node_or_null("SessionState")
 	if state == null:
 		state = SessionStateScript.new()
@@ -91,6 +143,10 @@ func _run_tests() -> void:
 		_assert(state.selected_audio_path == "res://songs/alpha/hard.ogg", "Launch payload should include selected audio path")
 		_assert(state.selected_course_name == "Hard", "Launch payload should include selected course name")
 		_assert(state.selected_course_index == 1, "Launch payload should include selected embedded course index")
+		select.songs.reverse()
+		select._restore_selection()
+		select._update_selection()
+		_assert(select.selected_song_index == 1 and select.selected_course().tja_path == state.selected_tja_path and select.selected_course().course == "Hard", "Returning restores the played chart and course even when the library order changes")
 		state.clear_selection()
 		if state.get_parent() == get_root():
 			state.free()
@@ -105,6 +161,7 @@ func _run_tests() -> void:
 	var user_chart := FileAccess.open(user_root + "/local/local.tja", FileAccess.WRITE)
 	user_chart.store_string("""TITLE:Local Import
 WAVE:local.ogg
+GENRE:Jazz
 COURSE:Oni
 LEVEL:4
 BPM:120
@@ -121,7 +178,13 @@ BPM:120
 	_assert(_has_song(select.songs, "GDTaiko Sample"), "Song select should include bundled songs")
 	_assert(_has_song(select.songs, "Local Import"), "Song select should include user-local songs")
 	select.load_songs(user_root)
+	_assert(not select.previous_button.visible and not select.next_button.visible, "Single-song library should hide both neighboring cards")
 	_assert(select.preview_player.stream != null, "Song select should load user-local OGG previews")
+	_assert(select.stage_id == "noir" and background.texture != null, "Scanned chart genre should select its actual backdrop")
+	var jazz_texture := background.texture
+	var local_cover := select.cover_rect.texture
+	select.stage_buttons["parade"].pressed.emit()
+	_assert(background.texture != null and background.texture != jazz_texture and select.cover_rect.texture == local_cover, "Manual stage changes should preserve the song jacket")
 
 	var missing_root := "user://song_select_missing_audio_test"
 	_remove_dir_recursive(missing_root)
@@ -140,13 +203,20 @@ BPM:120
 
 	select.load_songs(missing_root)
 	_assert(select.songs.size() == 1, "Song select should show charts even when audio is missing")
+	_assert(select.selected_difficulty_label.text == "Oni · Level 5", "Difficulty summary remains visible for a chart with missing audio")
 	_assert(select.detail_label.text.contains("Missing audio"), "Song select should mark missing audio")
 	_assert(select.detail_label.text.contains("missing.ogg"), "Song select should show expected missing audio path")
-	_assert(not select.apply_selected_course_to_session(), "Song select should prevent launching missing audio")
+	_assert(select.play_button.disabled and not select.apply_selected_course_to_session(), "Song select should prevent launching missing audio")
+	select.songs[0].courses.clear()
+	select._update_selection()
+	_assert(select.detail_label.text == "No courses" and select.selected_difficulty_label.text.is_empty(), "A song with no courses should clear the previous difficulty summary")
 	_remove_dir_recursive(user_root)
 	_remove_dir_recursive(missing_root)
 
+	DirAccess.remove_absolute(select.stage_config_path)
 	select.free()
+	# Let the audio mixer release the last OGG playback before shutting down.
+	await create_timer(0.25).timeout
 	if failed_count == 0:
 		print("PASS: SongSelect")
 		quit(0)

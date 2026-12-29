@@ -21,7 +21,7 @@ func _test_pool_sprites() -> void:
 	var lane: Node2D = _new_lane()
 	var first_batch: Array[Dictionary] = _new_notes(100, 0)
 	lane.spawn_notes(first_batch)
-	_assert(lane.get_child_count() == 100, "Spawning 100 notes should create 100 sprites")
+	_assert(lane.note_clip.get_child_count() == 100, "Spawning 100 notes should create 100 sprites")
 	var first_instance_ids: Array[int] = []
 	for note in first_batch:
 		var sprite := lane.note_nodes[note["id"]] as Sprite2D

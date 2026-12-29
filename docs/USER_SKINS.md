@@ -15,6 +15,10 @@ user://skins/default/skin.json
 The user skin file is optional and may be partial. Missing keys inherit from the
 built-in default theme.
 
+The default score bar follows the selected stage: cyan for rooftop, gold for
+parade, and ivory for noir. Set `gauge_fill_color` in your local skin to choose
+a fixed gauge color, or omit that key to use the stage palette.
+
 Example:
 
 ```json
@@ -40,11 +44,16 @@ Applied keys:
 - `hud_top_band_color`
 - `gauge_fill_color`
 - `result_panel_color`
+- `sfx_don`
+- `sfx_ka`
+
+Options lets players choose Taiko Oak (default), Taiko Deep, Taiko Snap or
+Marching Snare under Drum kit. Test Don and
+Test Ka audition the same sounds used during play. A skin can override either
+strike individually with a WAV or OGG path. The other strike follows the kit.
 
 Parsed but not applied yet:
 
-- `sfx_don`
-- `sfx_ka`
 - `font_main`
 
 Skin assets placed under `user://skins/` are user-local and are not bundled in

@@ -16,14 +16,24 @@ Future third-party assets must be added to `docs/ASSET_AUDIT.md` before import.
 Release-included assets must also add required attribution and license notices
 here.
 
-## 霓虹鼓阵 (Neon Parade)
+## Original songs in GDTaiko
 
-The project makes the music, four-course TJA chart and cover in
-`songs/neon-parade/` available under the [MIT License](LICENSE) to the
-extent it holds rights in them. This does not license any private song library.
-The instrumental was AI-generated with OpenAI Sound and remastered for the
-game. The cover was AI-generated with OpenAI ImageGen. The original chart
-was arranged with AI assistance using Music2Taiko and tja-creator 3.3.
+- Block Party Beat (街区开拍) — Parade
+- Rooftop Rush (天台疾驰) — Rooftop
+- Midnight Alibi (午夜不在场) — Noir
+
+The project owner authorizes distribution of these three packs as part of
+GDTaiko. This includes their stereo instrumentals (OpenAI Sound), original
+four-course charts (Music2Taiko / tja-creator 3.3 assisted), and jackets
+(OpenAI ImageGen, based on original GDTaiko stage artwork). These assets
+are not covered by the software MIT grant. No separate license for reuse
+of the song assets or rights to any private library are granted here.
+
+## Godot Engine
+
+Built with [Godot 4.6.2](https://godotengine.org/license/). The Windows
+package includes GODOT-LICENSE.txt and GODOT-COPYRIGHT.txt for the engine
+and its third-party components.
 
 ## Bangers
 

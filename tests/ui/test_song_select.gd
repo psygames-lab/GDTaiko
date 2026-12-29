@@ -152,20 +152,22 @@ func _run_tests() -> void:
 			state.free()
 
 	select.load_songs("res://songs")
-	_assert(select.songs.size() >= 1, "Song select should scan bundled songs folder")
-	_assert(select.title_label.text == "GDTaiko Sample", "Song select should show sample song from res://songs")
-	_assert(_has_song(select.songs, "霓虹鼓阵"), "Song select should include Neon Parade")
+	var bundled := {"Block Party Beat": [30.0, "parade"], "Midnight Alibi": [32.0, "noir"], "Rooftop Rush": [73.25, "rooftop"]}
+	_assert(not _has_song(select.songs, "霓虹鼓阵"), "Old demo must not be bundled")
+	for title in bundled:
+		_assert(_has_song(select.songs, title), "Missing " + title)
 	for i in select.songs.size():
 		var song = select.songs[i]
-		if song.title != "霓虹鼓阵":
+		if not bundled.has(song.title):
 			continue
 		select.selected_song_index = i
 		select._update_selection()
-		_assert(song.cover_path.ends_with("/cover.png") and select.cover_rect.texture.resource_path == song.cover_path, "Neon Parade should use its own jacket")
-		_assert(select.preview_player.stream != null and is_equal_approx(select.preview_position_sec, 29.0), "Neon Parade should preview its hook")
+		_assert(song.cover_path.ends_with("/cover.png") and select.cover_rect.texture.resource_path == song.cover_path, "Use original jacket")
+		_assert(select.preview_player.stream != null and is_equal_approx(select.preview_position_sec, bundled[song.title][0]), "Preview the hook")
+		_assert(select.stage_id == bundled[song.title][1], "Match the stage")
 		for difficulty in ["Easy", "Normal", "Hard", "Oni"]:
 			var bundled_course = song.best_course(difficulty)
-			_assert(bundled_course != null and bundled_course.can_launch(), "Neon Parade should launch " + difficulty)
+			_assert(bundled_course != null and bundled_course.can_launch(), song.title + " should launch " + difficulty)
 
 	var user_root := "user://song_select_import_test"
 	_remove_dir_recursive(user_root)

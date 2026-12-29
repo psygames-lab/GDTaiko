@@ -1,7 +1,7 @@
 extends Node
 
 const Gameplay := preload("res://scripts/gameplay/gameplay_controller.gd")
-const Runtime := preload("res://addons/psygodot/psych_runtime.gd")
+const RUNTIME_PATH := "res://addons/psygodot/psych_runtime.gd"
 
 var runtime: Node
 var record_mock_markers := false
@@ -16,7 +16,7 @@ var config := {
 
 func _ready() -> void:
 	record_mock_markers = record_mock_markers or OS.get_cmdline_user_args().has("--psygodot-markers")
-	if OS.get_cmdline_user_args().has("--psygodot"):
+	if ResourceLoader.exists(RUNTIME_PATH) and OS.get_cmdline_user_args().has("--psygodot"):
 		get_tree().node_added.connect(_on_node_added)
 
 
@@ -30,7 +30,7 @@ func attach(controller: Node, session_config: Dictionary = {}) -> void:
 		config["marker_config"] = JSON.parse_string(FileAccess.get_file_as_string("res://telemetry/marker_config.json"))
 	config.merge(session_config, true)
 	if runtime == null:
-		runtime = Runtime.new()
+		runtime = load(RUNTIME_PATH).new()
 		add_child(runtime)
 	controller.game_event.connect(_on_game_event)
 

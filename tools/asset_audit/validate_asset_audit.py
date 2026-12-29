@@ -88,6 +88,20 @@ def validate_document(text: str) -> list[str]:
     return errors
 
 
+def reviewed_song(row: dict[str, str]) -> bool:
+    if row.get("Author") != "GDTaiko project":
+        return False
+    for song in ("block-party-beat", "rooftop-rush", "midnight-alibi"):
+        expected = {
+            f"songs/{song}/{song}.ogg": ("music", "OpenAI Sound, original "),
+            f"songs/{song}/{song}.tja": ("chart", "Original four-course arrangement with tja-creator "),
+            f"songs/{song}/cover.png": ("cover", "OpenAI ImageGen, original "),
+        }.get(row.get("Path"))
+        if expected:
+            return row.get("Type") == expected[0] and row.get("Source", "").startswith(expected[1])
+    return False
+
+
 def validate_rows(rows: list[dict[str, str]]) -> list[str]:
     errors: list[str] = []
     seen_ids: set[str] = set()
@@ -129,6 +143,7 @@ def validate_rows(rows: list[dict[str, str]]) -> list[str]:
             reviewed_output = (
                 license_name == "Project output rights (see below)"
                 and (
+                    reviewed_song(row) if row.get("Path", "").startswith("songs/") else
                     row.get("Source", "").startswith("OpenAI ImageGen, original ")
                     or (row.get("Type") == "sfx" and row.get("Source", "").startswith("OpenAI Sound, original "))
                 )

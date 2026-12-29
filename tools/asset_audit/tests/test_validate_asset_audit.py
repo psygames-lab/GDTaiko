@@ -49,6 +49,18 @@ class AssetAuditValidationTests(unittest.TestCase):
                     "Include In Release": "no"})
         self.assertEqual(validate_rows([row]), [])
 
+    def test_bundled_song_scope(self) -> None:
+        row = {"Asset ID": "block-party-beat-music", "Type": "music",
+               "Path": "songs/block-party-beat/block-party-beat.ogg",
+               "Author": "GDTaiko project", "Source": "OpenAI Sound, original instrumental",
+               "Notes": "SHA-256 " + "a" * 64, "License": "Project output rights (see below)",
+               "Redistribution": "yes", "Commercial Use": "yes", "Status": "release_allowed",
+               "Include In Repo": "yes", "Include In Release": "yes"}
+        self.assertEqual(validate_rows([row]), [])
+        for change in ({"Path": "songs/other/other.ogg"}, {"Type": "cover"},
+                       {"Author": "unknown"}, {"Notes": "missing digest"}):
+            self.assertTrue(validate_rows([{**row, **change}]))
+
     def test_duplicate_asset_ids_are_rejected(self) -> None:
         text = """
 | Asset ID | Path | Type | Source | Author | License | Redistribution | Commercial Use | Status | Include In Repo | Include In Release | Notes |

@@ -190,7 +190,7 @@ func _add_skin_background() -> void:
 
 
 func _load_sample_chart() -> void:
-	var chart_path := SAMPLE_CHART_PATH
+	var chart_path := SAMPLE_CHART_PATH if OS.has_feature("editor") else "res://songs/block-party-beat/block-party-beat.tja"
 	var audio_path := ""
 	var selected_course_name := ""
 	var selected_course_index := -1

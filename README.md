@@ -78,18 +78,28 @@ SESSION_DIR`. The verifier clicks each response in Chrome and compares the
 displayed frame and mixed audio with the received stroke code. Results are
 saved in `hit_validation.json`. Open the session's `bench.html` to review them.
 
-## Built-in song
+## Built-in songs
 
-Choose **Play → 霓虹鼓阵 (Neon Parade)** to start without importing music.
-The 104-second instrumental runs at 132 BPM with Easy ★3, Normal ★5,
-Hard ★7 and Oni ★8. Its AI-generated music and cover and AI-assisted chart
-are included under MIT; see [NOTICE.md](NOTICE.md).
+Download the [Windows x64 release](https://github.com/psygames-lab/GDTaiko/releases/latest),
+extract the entire ZIP, and open GDTaiko.exe next to GDTaiko.pck.
+Choose **Play**, select a song and difficulty, choose **Start**, then press
+**Space**. No account, internet connection or song import is required.
+
+| Song | Stage | Length | BPM |
+| --- | --- | --- | --- |
+| Block Party Beat · 街区开拍 | Parade | 1:45 | 128 |
+| Rooftop Rush · 天台疾驰 | Rooftop | 1:47 | 144 |
+| Midnight Alibi · 午夜不在场 | Noir | 1:46 | 120 |
+
+Each includes Easy ★3, Normal ★5, Hard ★7 and Oni ★8. See [NOTICE.md](NOTICE.md)
+for the music, chart and jacket terms. Optional research capture is for source
+builds only, not the Windows download.
 
 ## Local Music
 
 Keep imported charts, music, covers, and song packs in `local_songs/` (ignored by
 Git and excluded from exports). Do not force-add this directory. The built-in
-song is independent of your local music library.
+songs are independent of your local music library.
 See `docs/USER_SONG_IMPORT.md` and `docs/ASSET_AUDIT.md`.
 
 ## Tests

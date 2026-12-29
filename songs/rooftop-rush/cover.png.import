@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chmghycx6wqkn"
-path="res://.godot/imported/cover.png-015d3eadcee9baafba27f7494bb37b83.ctex"
+uid="uid://d2jqc8kolv5dj"
+path="res://.godot/imported/cover.png-92bd4e3376788afa2b48a05b955f1ed7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://songs/neon-parade/cover.png"
-dest_files=["res://.godot/imported/cover.png-015d3eadcee9baafba27f7494bb37b83.ctex"]
+source_file="res://songs/rooftop-rush/cover.png"
+dest_files=["res://.godot/imported/cover.png-92bd4e3376788afa2b48a05b955f1ed7.ctex"]
 
 [params]
 

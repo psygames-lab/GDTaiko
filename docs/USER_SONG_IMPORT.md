@@ -1,6 +1,7 @@
 # User Song Import
 
-GDTaiko includes **霓虹鼓阵 (Neon Parade)**. For local development, place your own
+GDTaiko includes Block Party Beat, Rooftop Rush and Midnight Alibi.
+For local development, place your own
 `.tja` charts and matching audio files in the project-local ignored folder:
 
 ```text
@@ -9,7 +10,10 @@ local_songs/
 
 This folder is scanned as `res://local_songs` and is ignored by git.
 
-The older per-user import folder is still scanned as a fallback:
+Windows releases also scan the per-user folder below
+(`%APPDATA%/Godot/app_userdata/GDTaiko/songs`). No files are installed
+there by the game. Identical playtest copies at the original folder names
+are preferred over bundled entries to retain their score keys.
 
 ```text
 user://songs/

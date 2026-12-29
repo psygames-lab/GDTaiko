@@ -234,9 +234,41 @@ func load_song_roots(root_paths: Array) -> void:
 	songs = []
 	for root_path in root_paths:
 		songs.append_array(SongFolderScanner.scan(String(root_path)))
+	_prefer_identical_local_packs()
 	songs.sort_custom(func(a: SongEntry, b: SongEntry) -> bool: return a.title.naturalnocasecmp_to(b.title) < 0)
 	_restore_selection()
 	_update_selection()
+
+
+func _prefer_identical_local_packs() -> void:
+	# Imported OGG and PNG sources are unavailable as raw bytes in an export.
+	# Keep the local path (and its score key) only for the exact playtest pack.
+	var originals := {
+		"block-party-beat": ["84d7b2151c88ec67cff819df7c62a0429c02a7944b9f59db154edaa47e30c4fc", "a2478f396e5634130b943620c6557760808d94e1ffc32e0139f9c2f99d7ce85e"],
+		"rooftop-rush": ["d4117ed6e0e339f84ad2bc84d2f7eeb68b5e58e7f84e4a6afbf6ea5e65a97fb9", "d15b28c79f5cc9199a1efaf67ee0afd893b5a82ca08c3c55f571ef558797ad15"],
+		"midnight-alibi": ["df9e96ccae03ce5b974afafc8a5c8107a62c6495cbd028040f7dafc6b8f47778", "ec98ab719f91936ad076f7c2e9034c1ba5e037e28147efebe01409ed038d819b"],
+	}
+	var bundled := {}
+	var duplicates: Array[SongEntry] = []
+	for song in songs:
+		if song.folder_path.begins_with("res://songs/"):
+			bundled[song.folder_path.get_file()] = song
+	for song in songs:
+		var id := song.folder_path.get_file()
+		if not song.folder_path.begins_with("user://songs/") or not originals.has(id) or not bundled.has(id):
+			continue
+		var chart := song.folder_path.path_join(id + ".tja")
+		var builtin: SongEntry = bundled[id]
+		if song.courses.size() != builtin.courses.size() or song.courses[0].tja_path != chart:
+			continue
+		if FileAccess.get_sha256(chart) == FileAccess.get_sha256(builtin.courses[0].tja_path) \
+				and song.preview_audio_path == song.folder_path.path_join(id + ".ogg") \
+				and song.cover_path == song.folder_path.path_join("cover.png") \
+				and FileAccess.get_sha256(song.preview_audio_path) == originals[id][0] \
+				and FileAccess.get_sha256(song.cover_path) == originals[id][1]:
+			duplicates.append(builtin)
+	for duplicate in duplicates:
+		songs.erase(duplicate)
 
 
 func _restore_selection() -> void:

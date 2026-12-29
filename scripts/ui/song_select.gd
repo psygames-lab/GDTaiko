@@ -4,6 +4,7 @@ class_name SongSelect
 const SongFolderScanner := preload("res://scripts/song/song_folder_scanner.gd")
 const SongEntry := preload("res://scripts/song/song_entry.gd")
 const SongCourse := preload("res://scripts/song/song_course.gd")
+const AudioFile := preload("res://scripts/audio/audio_file.gd")
 
 const SongStage := preload("res://scripts/theme/song_stage.gd")
 const ComicStyle := preload("res://scripts/ui/comic_style.gd")
@@ -664,9 +665,7 @@ func _update_preview(song: SongEntry) -> void:
 		if is_equal_approx(preview_position_sec, song.preview_position(preview_player.stream.get_length())):
 			return
 	_stop_preview()
-	if song.preview_audio_path == "" or not FileAccess.file_exists(song.preview_audio_path):
-		return
-	var stream := _load_audio_stream(song.preview_audio_path)
+	var stream := AudioFile.load_stream(song.preview_audio_path)
 	if stream == null:
 		return
 	preview_audio_key = song.preview_audio_path
@@ -694,13 +693,3 @@ func _ensure_audio_bus(bus_name: String) -> void:
 		return
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(AudioServer.get_bus_count() - 1, bus_name)
-
-
-func _load_audio_stream(path: String) -> AudioStream:
-	if ResourceLoader.exists(path):
-		var stream = load(path)
-		if stream is AudioStream:
-			return stream
-	if path.get_extension().to_lower() == "ogg":
-		return AudioStreamOggVorbis.load_from_file(path)
-	return null

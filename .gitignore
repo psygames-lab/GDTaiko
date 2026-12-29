@@ -31,6 +31,13 @@ telemetry_output/
 *.zip
 *.7z
 *.rar
+!/songs/neon-parade/
+/songs/neon-parade/*
+!/songs/neon-parade/neon-parade.tja
+!/songs/neon-parade/neon-parade.ogg
+!/songs/neon-parade/neon-parade.ogg.import
+!/songs/neon-parade/cover.png
+!/songs/neon-parade/cover.png.import
 !assets/sample/sample.ogg
 !assets/sample/sample.ogg.import
 !assets/sfx/don.wav

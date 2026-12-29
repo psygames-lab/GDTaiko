@@ -1,6 +1,6 @@
 # User Song Import
 
-GDTaiko does not bundle music by default. For local development, place your own
+GDTaiko includes **霓虹鼓阵 (Neon Parade)**. For local development, place your own
 `.tja` charts and matching audio files in the project-local ignored folder:
 
 ```text

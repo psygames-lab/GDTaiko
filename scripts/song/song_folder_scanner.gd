@@ -72,7 +72,7 @@ static func _scan_song_folder(folder_path: String) -> SongEntry:
 			if chart.wave != "":
 				course.wave = _resolve_wave_path(folder_path, chart.wave)
 				course.expected_audio_path = course.wave
-				course.audio_missing = not FileAccess.file_exists(course.wave)
+				course.audio_missing = not (FileAccess.file_exists(course.wave) or ResourceLoader.exists(course.wave))
 			entry.courses.append(course)
 
 	if entry.courses.is_empty():
@@ -94,8 +94,12 @@ static func _find_cover_path(folder_path: String) -> String:
 	folder.list_dir_begin()
 	var file_name := folder.get_next()
 	while file_name != "":
-		if not folder.current_is_dir() and _is_image_file(file_name):
-			image_files.append(file_name)
+		if not folder.current_is_dir():
+			# Exported packs list import descriptors instead of source images.
+			var source := file_name.trim_suffix(".import") if folder_path.begins_with("res://") else file_name
+			if _is_image_file(source) and (source == file_name or ResourceLoader.exists(folder_path.path_join(source))):
+				if not image_files.has(source):
+					image_files.append(source)
 		file_name = folder.get_next()
 	folder.list_dir_end()
 	if image_files.is_empty():

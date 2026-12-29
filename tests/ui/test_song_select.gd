@@ -154,6 +154,18 @@ func _run_tests() -> void:
 	select.load_songs("res://songs")
 	_assert(select.songs.size() >= 1, "Song select should scan bundled songs folder")
 	_assert(select.title_label.text == "GDTaiko Sample", "Song select should show sample song from res://songs")
+	_assert(_has_song(select.songs, "霓虹鼓阵"), "Song select should include Neon Parade")
+	for i in select.songs.size():
+		var song = select.songs[i]
+		if song.title != "霓虹鼓阵":
+			continue
+		select.selected_song_index = i
+		select._update_selection()
+		_assert(song.cover_path.ends_with("/cover.png") and select.cover_rect.texture.resource_path == song.cover_path, "Neon Parade should use its own jacket")
+		_assert(select.preview_player.stream != null and is_equal_approx(select.preview_position_sec, 29.0), "Neon Parade should preview its hook")
+		for difficulty in ["Easy", "Normal", "Hard", "Oni"]:
+			var bundled_course = song.best_course(difficulty)
+			_assert(bundled_course != null and bundled_course.can_launch(), "Neon Parade should launch " + difficulty)
 
 	var user_root := "user://song_select_import_test"
 	_remove_dir_recursive(user_root)

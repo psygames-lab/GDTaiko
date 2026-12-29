@@ -78,12 +78,18 @@ SESSION_DIR`. The verifier clicks each response in Chrome and compares the
 displayed frame and mixed audio with the received stroke code. Results are
 saved in `hit_validation.json`. Open the session's `bench.html` to review them.
 
+## Built-in song
+
+Choose **Play → 霓虹鼓阵 (Neon Parade)** to start without importing music.
+The 104-second instrumental runs at 132 BPM with Easy ★3, Normal ★5,
+Hard ★7 and Oni ★8. Its AI-generated music and cover and AI-assisted chart
+are included under MIT; see [NOTICE.md](NOTICE.md).
+
 ## Local Music
 
 Keep imported charts, music, covers, and song packs in `local_songs/` (ignored by
-Git and excluded from exports). Do not force-add this directory. The repository
-includes only the audited original sample tone, original hit SFX, original sample
-charts, and compatibility fixtures; it does not include the local music library.
+Git and excluded from exports). Do not force-add this directory. The built-in
+song is independent of your local music library.
 See `docs/USER_SONG_IMPORT.md` and `docs/ASSET_AUDIT.md`.
 
 ## Tests

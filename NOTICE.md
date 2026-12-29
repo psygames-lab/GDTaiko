@@ -16,6 +16,15 @@ Future third-party assets must be added to `docs/ASSET_AUDIT.md` before import.
 Release-included assets must also add required attribution and license notices
 here.
 
+## 霓虹鼓阵 (Neon Parade)
+
+The project makes the music, four-course TJA chart and cover in
+`songs/neon-parade/` available under the [MIT License](LICENSE) to the
+extent it holds rights in them. This does not license any private song library.
+The instrumental was AI-generated with OpenAI Sound and remastered for the
+game. The cover was AI-generated with OpenAI ImageGen. The original chart
+was arranged with AI assistance using Music2Taiko and tja-creator 3.3.
+
 ## Bangers
 
 Copyright 2010 The Bangers Project Authors. Bangers is distributed under the SIL Open Font License 1.1. The full license is in [assets/fonts/OFL.txt](assets/fonts/OFL.txt).

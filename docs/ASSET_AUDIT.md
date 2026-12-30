@@ -31,6 +31,14 @@ Rows marked `planned original` describe placeholder assets that may be created b
 
 | Asset ID | Path | Type | Source | Author | License | Redistribution | Commercial Use | Status | Include In Repo | Include In Release | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| launch-trailer-master | GitHub Release v0.1.0/GDTaiko-Launch-Trailer-1080p60.mp4 | Release attachment | 57.5 s launch edit, 1080p60 | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | no | no | GDTaiko promotion only. SHA-256 ca0cbc1d2849a2085f8643f148af56e9024f86a82004d4b76531a4f9cee4ad5e |
+| launch-trailer-web | GitHub README attachment/GDTaiko-Trailer-720p60.mp4 | README video | 720p60 encode from the launch edit and its 24-bit master | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | no | no | GDTaiko promotion only. SHA-256 15e0e8a898250fa4bb387b9790fe71be94622bf6949b70266a7a20e6ddd606b7 |
+| launch-cover | .github/media/cover.webp | README image | Launch trailer frame 159, resized from the approved 1920 × 1080 PNG | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | yes | no | GDTaiko promotion only. SHA-256 5e5d78d8c5b62206d76fe9d76f53779c3439fc8ffd1f0ed9534a0767b7955365 |
+| launch-parade | .github/media/parade.webp | README screenshot | Block Party Beat, Hard, Parade take frame 2183 | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | yes | no | GDTaiko promotion only. SHA-256 5254c2b4b25b9dd31ec1f21d335e131ae12e496a26e5e2546d40d94230300ab8 |
+| launch-noir | .github/media/noir.webp | README screenshot | Midnight Alibi, Oni, Noir take frame 3279 | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | yes | no | GDTaiko promotion only. SHA-256 66a57a85989c5b3287e68ab02a54d583c164ab8aec17761dec8b886c2691ac56 |
+| launch-rooftop | .github/media/rooftop.webp | README screenshot | Rooftop Rush, Oni, Rooftop take frame 5695 | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | yes | no | GDTaiko promotion only. SHA-256 dcf908ea7389575180e555f98a4b2e580fdb05aaa3b8abf7df07620f013d5e52 |
+| launch-download | .github/media/download.svg | README button | Original vector download arrow, paths and live system text | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | yes | no | GDTaiko promotion only. SHA-256 cb3212bd979ae268555b4ace934257b5b0ac73cbe6137154ee5a2c1ee0f9c978 |
+| launch-watch | .github/media/watch.svg | README button | Original vector play symbol, paths and live system text | GDTaiko project | Owner authorization for GDTaiko promotion | yes | no | repo_allowed | yes | no | GDTaiko promotion only. SHA-256 75c8431e158b4e2c2af3bbac2f5d99b1463525dc527154c25d82290a87745ce0 |
 | block-party-beat-music | songs/block-party-beat/block-party-beat.ogg | music | OpenAI Sound, original 105 s instrumental for GDTaiko, Vorbis q9 | GDTaiko project | Project output rights (see below) | yes | yes | release_allowed | yes | yes | GDTaiko distribution only; see NOTICE.md. SHA-256 84d7b2151c88ec67cff819df7c62a0429c02a7944b9f59db154edaa47e30c4fc |
 | block-party-beat-chart | songs/block-party-beat/block-party-beat.tja | chart | Original four-course arrangement with tja-creator 3.3 | GDTaiko project | Project output rights (see below) | yes | yes | release_allowed | yes | yes | GDTaiko distribution only; see NOTICE.md. SHA-256 bdf76a3fcb7cbaa032b513d7ab7f83976ff80936201ee8ae038acecedd0abcc4 |
 | block-party-beat-cover | songs/block-party-beat/cover.png | cover | OpenAI ImageGen, original jacket referencing assets/stages/parade.jpg | GDTaiko project | Project output rights (see below) | yes | yes | release_allowed | yes | yes | GDTaiko distribution only; see NOTICE.md. SHA-256 a2478f396e5634130b943620c6557760808d94e1ffc32e0139f9c2f99d7ce85e |
@@ -141,3 +149,29 @@ Impact atlas generation brief (built-in ImageGen, 2026-11-06): three isolated eq
 Stage background review (2026-11-06): the three stage images were generated specifically for this project from text prompts, without input images. The final source images were visually checked for recognizable third-party characters, marks, lettering and baked-in UI. None were observed. The hashes identify the original generated PNGs used to make the game JPEGs.
 
 The [OpenAI Terms of Use, Content](https://openai.com/policies/terms-of-use/#content) and the [OpenAI Services Agreement, section 4](https://openai.com/policies/services-agreement/) assign OpenAI's rights, if any, in an output to its user or customer to the extent permitted by law. This supports distribution of these project-generated backgrounds in GDTaiko, including commercial builds. The release decision grants no separate public asset license.
+
+## GDTaiko v0.1.0 launch media
+
+On 2026-12-30 the project owner approved publishing the launch trailer, its
+web encode, the cover and three gameplay stills on the GDTaiko repository and
+release page. This permission covers the game's promotion. The song packs and
+art retain their terms in [NOTICE.md](../NOTICE.md#original-songs-in-gdtaiko).
+The project grants no separate right to reuse the recordings or art.
+
+The footage comes from the Windows x64 release at `6d1aaaae504de91b70c66fd7c03d2199239f0a2f`. Automated
+input drove the game's controls. Godot rendered each 60 fps take and handled
+scoring and feedback. All frame numbers below start at zero. The trailer uses
+the three songs listed in the audit, in-game sounds, jacket art, game UI and
+rasterized Bangers and Noto lettering. No font files accompany these media.
+The original cover PNG has SHA-256 `583000e4f537a1b3307573b3e3d345ae1629ce5c6b5e33b57f4baec6577fa3b8`.
+
+The two videos are hosted by GitHub outside the Git tree. The 1080p60 MP4 is
+an additional download on the v0.1.0 release. The README uses the 720p60
+attachment for playback. The images live under the editor-ignored media
+directory. None of these files belongs in a game export.
+
+For this audit, “Include In Release” refers to the exported game. Both videos
+are approved for the public GDTaiko presentation only. Their rows use
+GitHub locations because the video binaries are not stored in the repository.
+The grant covers this promotion and does not extend to independent commercial
+use of the media.

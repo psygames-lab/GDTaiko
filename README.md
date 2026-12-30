@@ -1,14 +1,61 @@
 # GDTaiko
 
-GDTaiko is an independent Godot Taiko rhythm game. OpenTaiko is used as a behavioral reference, but implementation is Godot-native.
+[![GDTaiko — three drummers from Parade, Noir and Rooftop. Watch the launch trailer.](.github/media/cover.webp)](#launch-trailer)
 
-## Current Target
+<p align="center">
+  <a href="https://github.com/psygames-lab/GDTaiko/releases/download/v0.1.0/GDTaiko-v0.1.0-windows-x86_64.zip"><img src=".github/media/download.svg" alt="Download GDTaiko v0.1.0 for Windows x64 (ZIP)" width="260"></a>
+  <a href="#launch-trailer"><img src=".github/media/watch.svg" alt="Watch the launch trailer" width="214"></a>
+</p>
+
+<p align="center">
+  <strong>Two keys. Three stages. Can you hit every note?</strong><br>
+  两个按键，三座舞台。敢冲全连吗？
+</p>
+
+## Launch trailer
+
+**57.5 s** · Turn on sound for all three original tracks. 打开声音，跟着鼓点切换舞台。
+
+https://github.com/user-attachments/assets/c2cdfee1-e695-43fa-8ec8-78d0fb3d1a1a
+
+[Download the 1080p60 trailer (MP4, 129 MB)](https://github.com/psygames-lab/GDTaiko/releases/download/v0.1.0/GDTaiko-Launch-Trailer-1080p60.mp4) · [Release notes & checksums](https://github.com/psygames-lab/GDTaiko/releases/tag/v0.1.0)
+
+## Built-in songs
+
+| Block Party Beat · 街区开拍 | Midnight Alibi · 午夜不在场 | Rooftop Rush · 天台疾驰 |
+| :---: | :---: | :---: |
+| [![A 100-hit combo at the sunset parade](.github/media/parade.webp)](.github/media/parade.webp) | [![A 200-hit combo under a single spotlight](.github/media/noir.webp)](.github/media/noir.webp) | [![A 400-hit combo on the neon rooftop](.github/media/rooftop.webp)](.github/media/rooftop.webp) |
+| Parade · 128 BPM · 1:45 | Noir · 120 BPM · 1:46 | Rooftop · 144 BPM · 1:47 |
+
+Each song has four charts. Start with **Easy ★3**, then take on **Normal ★5**, **Hard ★7** and **Oni ★8**.
+
+<sub>The trailer and screenshots show the Windows v0.1.0 build with automated inputs. The game handles timing, scoring and hit feedback. See [NOTICE.md](NOTICE.md#original-songs-in-gdtaiko) for music, chart and artwork terms.</sub>
+
+## Play on Windows
+
+1. [Download GDTaiko v0.1.0 for Windows x64](https://github.com/psygames-lab/GDTaiko/releases/download/v0.1.0/GDTaiko-v0.1.0-windows-x86_64.zip). Extract the entire ZIP and keep `GDTaiko.exe` next to `GDTaiko.pck`.
+2. Open `GDTaiko.exe`, choose **Play**, pick a song and difficulty, then choose **Start**. Press <kbd>Space</kbd> to begin.
+3. Watch the target on the left. Hit <kbd>F</kbd> for a red center note and <kbd>J</kbd> for a blue rim note. Tap either key repeatedly on gold drumrolls.
+
+**快速上手**　完整解压后打开 `GDTaiko.exe`，选曲和难度，按空格开始。红音符按 <kbd>F</kbd> 敲鼓面，蓝音符按 <kbd>J</kbd> 敲鼓边，黄条出现时连打任一键。
+
+All 12 charts work offline. No account or song import is required. Optional research capture is available in source builds only.
+
+---
+
+## Development
+
+GDTaiko is an independent Taiko rhythm game built in Godot. It uses OpenTaiko as a behavioral reference and implements gameplay in GDScript.
+
+### Current Target
 
 - Godot: `4.6.2.stable.official.71f334935`
 - Runtime: Godot/GDScript
 - Assets: original or explicitly audited before inclusion
 
-## Current Phase 1 Status
+<a id="current-phase-1-status"></a>
+
+### Project status and gameplay rules
 
 - Godot project is available and `project.godot` is configured.
 - `res://scenes/Main.tscn` launches gameplay flow.
@@ -77,23 +124,6 @@ SESSION_DIR/received_markers.json`, then `py tests/telemetry/verify_obs_hits.py
 SESSION_DIR`. The verifier clicks each response in Chrome and compares the
 displayed frame and mixed audio with the received stroke code. Results are
 saved in `hit_validation.json`. Open the session's `bench.html` to review them.
-
-## Built-in songs
-
-Download the [Windows x64 release](https://github.com/psygames-lab/GDTaiko/releases/latest),
-extract the entire ZIP, and open GDTaiko.exe next to GDTaiko.pck.
-Choose **Play**, select a song and difficulty, choose **Start**, then press
-**Space**. No account, internet connection or song import is required.
-
-| Song | Stage | Length | BPM |
-| --- | --- | --- | --- |
-| Block Party Beat · 街区开拍 | Parade | 1:45 | 128 |
-| Rooftop Rush · 天台疾驰 | Rooftop | 1:47 | 144 |
-| Midnight Alibi · 午夜不在场 | Noir | 1:46 | 120 |
-
-Each includes Easy ★3, Normal ★5, Hard ★7 and Oni ★8. See [NOTICE.md](NOTICE.md)
-for the music, chart and jacket terms. Optional research capture is for source
-builds only, not the Windows download.
 
 ## Local Music
 

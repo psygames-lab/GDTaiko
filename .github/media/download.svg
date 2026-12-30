@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="52" viewBox="0 0 260 52" role="img" aria-labelledby="title">
+  <title id="title">Download for Windows x64</title>
+  <path fill="#1b1220" d="M10 1H259L250 51H1Z"/>
+  <path fill="#ed3855" d="M13 7H255L248 48H6Z"/>
+  <path fill="#ffcb39" d="M12 4H255L245 44H5Z"/>
+  <g fill="none" stroke="#1b1220" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M32 13V28M25 21L32 28L39 21M22 30V34H42V30"/>
+  </g>
+  <text x="53" y="30" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b1220">Download Windows x64</text>
+</svg>

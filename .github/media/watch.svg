@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="214" height="52" viewBox="0 0 214 52" role="img" aria-labelledby="title">
+  <title id="title">Watch the trailer</title>
+  <path fill="#1b1220" d="M10 1H213L204 51H1Z"/>
+  <path fill="#28bdd6" d="M13 7H209L202 48H6Z"/>
+  <path fill="#fff2d4" d="M12 4H209L199 44H5Z"/>
+  <path fill="#cc213f" d="M26 13V35L45 24Z"/>
+  <text x="53" y="30" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b1220">Watch the trailer</text>
+</svg>
